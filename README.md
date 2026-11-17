@@ -162,6 +162,16 @@ information, rulings, pricing, deck validation tools, and multi-platform deck im
     - The set's cards with the share of eligible decks playing them
     - Takes the short lowercase set code (`blb`, `c21`); full set names are not accepted
 
+#### Recommander AI Recommendations (1 tool)
+
+1. **get_recommander_recommendations** – Get machine-learning Commander recommendations from [Recommander](https://recommander.cards/api/)
+    - Matrix factorization algorithm trained on real-world community decklists
+    - Evaluates synergy relative to current deck cards (context-aware)
+    - Directly accepts a Moxfield deck URL or public ID to analyze existing decks
+    - Supports partner commanders
+    - Optional `source` filter (`color_identity`, `all`, `set`) and `source_param` (e.g. set code `fdn`)
+    - Configurable result `limit` (up to 200)
+
 ### Resources (Data Sources)
 
 1. **commander://rules** – Complete Commander format rules

@@ -12,6 +12,7 @@ import (
 	"github.com/nathanmartins/mtg-mcp/internal/archidekt"
 	"github.com/nathanmartins/mtg-mcp/internal/edhrec"
 	"github.com/nathanmartins/mtg-mcp/internal/moxfield"
+	"github.com/nathanmartins/mtg-mcp/internal/recommander"
 	"github.com/nathanmartins/mtg-mcp/internal/rules"
 )
 
@@ -46,6 +47,7 @@ type Server struct {
 	moxfield       *moxfield.Client
 	archidekt      *archidekt.Client
 	edhrec         *edhrec.Client
+	recommander    *recommander.Client
 	rules          *rules.Cache
 	// fetchExchangeRate and fetchImage reach the currency API and the card image CDN. New
 	// wires the live implementations; tests substitute stubs.
@@ -65,6 +67,7 @@ func New() (*Server, error) {
 		moxfield:       moxfield.NewClient(),
 		archidekt:      archidekt.NewClient(),
 		edhrec:         edhrec.NewClient(),
+		recommander:    recommander.NewClient(),
 		rules:          &rules.Cache{},
 
 		fetchExchangeRate: getUSDToBRLRate,
@@ -235,6 +238,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	s.registerArchidektTools(mcpServer)
 	s.registerRulesTools(mcpServer)
 	s.registerEDHRECTools(mcpServer)
+	s.registerRecommanderTools(mcpServer)
 }
 
 // registerCardImageTool registers the get_card_image tool and binds it to the
@@ -469,6 +473,37 @@ func (s *Server) registerEDHRECTools(mcpServer *server.MCPServer) {
 		),
 	)
 	mcpServer.AddTool(edhrecSetCardsTool, s.handleGetEDHRECSetCards)
+}
+
+// registerRecommanderTools registers the Recommander-backed MCP tools.
+func (s *Server) registerRecommanderTools(mcpServer *server.MCPServer) {
+	recommanderTool := mcp.NewTool(
+		"get_recommander_recommendations",
+		mcp.WithDescription(
+			"Get machine-learning Commander card recommendations from Recommander (https://recommander.cards/api/), "+
+				"powered by matrix factorization over community decklists. Supports commander names, partial decklists, "+
+				"or direct Moxfield deck URLs/IDs.",
+		),
+		mcp.WithString(paramCommander,
+			mcp.Description("Main commander name (e.g., 'Atraxa, Praetors\\' Voice'). Required unless moxfield_deck_id is provided."),
+		),
+		mcp.WithString("partner",
+			mcp.Description("Optional partner commander name."),
+		),
+		mcp.WithString("moxfield_deck_id",
+			mcp.Description("Optional Moxfield deck URL or public ID to contextualize recommendations using that deck's full card list."),
+		),
+		mcp.WithNumber("limit",
+			mcp.Description("Maximum number of recommendations to return (default: 20, max: 200)."),
+		),
+		mcp.WithString("source",
+			mcp.Description("Candidate card pool: 'color_identity' (default), 'all', or 'set'."),
+		),
+		mcp.WithString("source_param",
+			mcp.Description("Parameter for candidate source: e.g. set code like 'fdn' when source is 'set', or color identity letters like 'WU'."),
+		),
+	)
+	mcpServer.AddTool(recommanderTool, s.handleGetRecommanderRecommendations)
 }
 
 // registerResources registers MCP resources.
