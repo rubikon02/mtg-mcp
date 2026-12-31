@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/nathanmartins/mtg-mcp/internal/logging"
+	"github.com/nathanmartins/mtg-mcp/internal/mlmodel"
+	"github.com/nathanmartins/mtg-mcp/internal/workspace"
 )
 
 func noEnv(string) string { return "" }
@@ -20,18 +22,41 @@ func TestParseOptions(t *testing.T) {
 		want    options
 		wantErr bool
 	}{
-		{name: "defaults", args: nil, getenv: noEnv, want: options{logFile: logging.DefaultFilePath()}},
+		{
+			name: "defaults", args: nil, getenv: noEnv,
+			want: options{
+				logFile:        logging.DefaultFilePath(),
+				mlArtifactsDir: mlmodel.DefaultArtifactsDir,
+				workspaceDir:   workspace.DefaultWorkspaceDir,
+			},
+		},
 		{
 			name: "double-dash version", args: []string{"--version"}, getenv: noEnv,
-			want: options{showVersion: true, logFile: logging.DefaultFilePath()},
+			want: options{
+				showVersion:    true,
+				logFile:        logging.DefaultFilePath(),
+				mlArtifactsDir: mlmodel.DefaultArtifactsDir,
+				workspaceDir:   workspace.DefaultWorkspaceDir,
+			},
 		},
 		{
 			name: "single-dash version", args: []string{"-version"}, getenv: noEnv,
-			want: options{showVersion: true, logFile: logging.DefaultFilePath()},
+			want: options{
+				showVersion:    true,
+				logFile:        logging.DefaultFilePath(),
+				mlArtifactsDir: mlmodel.DefaultArtifactsDir,
+				workspaceDir:   workspace.DefaultWorkspaceDir,
+			},
 		},
 		{
 			name: "flags combine in any order", args: []string{"--debug", "--version"}, getenv: noEnv,
-			want: options{showVersion: true, debug: true, logFile: logging.DefaultFilePath()},
+			want: options{
+				showVersion:    true,
+				debug:          true,
+				logFile:        logging.DefaultFilePath(),
+				mlArtifactsDir: mlmodel.DefaultArtifactsDir,
+				workspaceDir:   workspace.DefaultWorkspaceDir,
+			},
 		},
 		{
 			name: "env sets the log file",
@@ -42,7 +67,11 @@ func TestParseOptions(t *testing.T) {
 				}
 				return ""
 			},
-			want: options{logFile: testEnvLogFile},
+			want: options{
+				logFile:        testEnvLogFile,
+				mlArtifactsDir: mlmodel.DefaultArtifactsDir,
+				workspaceDir:   workspace.DefaultWorkspaceDir,
+			},
 		},
 		{
 			name: "flag beats env",
@@ -50,7 +79,11 @@ func TestParseOptions(t *testing.T) {
 			getenv: func(string) string {
 				return testEnvLogFile
 			},
-			want: options{logFile: "/tmp/flag.log"},
+			want: options{
+				logFile:        "/tmp/flag.log",
+				mlArtifactsDir: testEnvLogFile,
+				workspaceDir:   testEnvLogFile,
+			},
 		},
 		{name: "unknown flag", args: []string{"--bogus"}, getenv: noEnv, wantErr: true},
 		{name: "stray argument", args: []string{"serve"}, getenv: noEnv, wantErr: true},

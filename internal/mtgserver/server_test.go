@@ -56,11 +56,15 @@ func TestRegisterToolsAndResources(t *testing.T) {
 	s.Register(mcpServer)
 
 	wantTools := []string{
-		"check_commander_legality", "get_archidekt_deck", "get_archidekt_user_decks", "get_banned_list",
+		"analyze_deck_strategy_dna", "analyze_mana_base", "calculate_deck_salt", "calculate_hypergeometric",
+		"calculate_karsten_lands", "check_commander_legality", "compare_decks", "evaluate_deck_bracket",
+		"find_similar_commanders", "get_archidekt_deck", "get_archidekt_user_decks", "get_banned_list",
 		"get_card_details", "get_card_image", "get_card_price", "get_card_rulings", "get_edhrec_combos",
 		"get_edhrec_recommendations", "get_edhrec_set_cards", "get_glossary_term", "get_moxfield_deck",
-		"get_moxfield_user_decks", "get_rule", "search_archidekt_decks", "search_cards", "search_moxfield_decks",
-		"search_rules", "validate_deck",
+		"get_moxfield_user_decks", "get_recommander_recommendations", "get_rule", "get_workspace_deck",
+		"list_workspace_decks", "recommend_cards_steerable", "recommend_next_commanders", "search_archidekt_decks",
+		"search_cards", "search_moxfield_decks", "search_rules", "simulate_opening_hands", "validate_deck",
+		"validate_workspace_analysis",
 	}
 	if got := slices.Sorted(maps.Keys(mcpServer.ListTools())); !slices.Equal(got, wantTools) {
 		t.Errorf("registered tools = %v\nwant %v", got, wantTools)
@@ -68,6 +72,7 @@ func TestRegisterToolsAndResources(t *testing.T) {
 
 	wantResources := []string{
 		"commander://banned-list",
+		heuristicsResourceURI,
 		testRulesURI,
 		cardImageWidgetURI,
 		"rules://comprehensive",

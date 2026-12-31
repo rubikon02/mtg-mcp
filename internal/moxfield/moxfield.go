@@ -63,7 +63,10 @@ type Deck struct {
 	ViewCount    int                  `json:"viewCount"`
 	LikeCount    int                  `json:"likeCount"`
 	CommentCount int                  `json:"commentCount"`
-	Authors      any                  `json:"authors,omitempty"` // Usually user objects; see authorNames
+	Authors      any                  `json:"authors,omitempty"`     // Usually user objects; see authorNames
+	AuthorTags   map[string][]string  `json:"authorTags,omitempty"`  // Custom deck tags keyed by card name
+	Considering  map[string]CardEntry `json:"considering,omitempty"` // Considering board when present
+	Bracket      *int                 `json:"bracket,omitempty"`     // Declared Commander bracket (1-5)
 }
 
 // CardEntry represents a card in a Moxfield deck.
@@ -72,13 +75,26 @@ type CardEntry struct {
 	Card     CardInfo `json:"card"`
 }
 
+// CardFace represents a single face of a double-faced or split card from Moxfield.
+type CardFace struct {
+	Name       string `json:"name"`
+	ManaCost   string `json:"mana_cost"`
+	TypeLine   string `json:"type_line"`
+	OracleText string `json:"oracle_text"`
+}
+
 // CardInfo represents card information.
 type CardInfo struct {
-	Name     string `json:"name"`
-	Set      string `json:"set"`
-	TypeLine string `json:"type_line"`
-	ManaCost string `json:"mana_cost"`
-	Rarity   string `json:"rarity"`
+	Name          string     `json:"name"`
+	Set           string     `json:"set"`
+	TypeLine      string     `json:"type_line"`
+	ManaCost      string     `json:"mana_cost"`
+	CMC           float64    `json:"cmc"`
+	OracleText    string     `json:"oracle_text"`
+	ColorIdentity []string   `json:"color_identity"`
+	Colors        []string   `json:"colors"`
+	Rarity        string     `json:"rarity"`
+	CardFaces     []CardFace `json:"card_faces,omitempty"`
 }
 
 // UserDecksResponse represents paginated user decks.
@@ -292,14 +308,66 @@ func authorNames(raw any) []string {
 }
 
 // writeBoard renders a board as "## Title" followed by its card lines, or
-// nothing when the board is empty.
-func writeBoard(output *strings.Builder, title string, board map[string]CardEntry) {
+// nothing when the board is empty. When authorTags has tags for a card, they are appended inline.
+func writeBoard(output *strings.Builder, title string, board map[string]CardEntry, authorTags map[string][]string) {
 	if len(board) == 0 {
 		return
 	}
 	_, _ = fmt.Fprintf(output, "\n## %s\n", title)
 	for _, entry := range sortedEntries(board) {
+		tags := authorTags[entry.Card.Name]
+		if len(tags) > 0 {
+			sortedTags := slices.Clone(tags)
+			slices.Sort(sortedTags)
+			_, _ = fmt.Fprintf(output, "- %dx %s [%s]\n", entry.Quantity, entry.Card.Name, strings.Join(sortedTags, ", "))
+			continue
+		}
 		_, _ = fmt.Fprintf(output, "- %dx %s\n", entry.Quantity, entry.Card.Name)
+	}
+}
+
+// writeTags renders mainboard cards grouped by the deck author's custom Moxfield tags.
+// Each tag header shows the sum of card quantities carrying that tag so it matches Moxfield's UI.
+func writeTags(output *strings.Builder, mainboard map[string]CardEntry, authorTags map[string][]string) {
+	if len(authorTags) == 0 || len(mainboard) == 0 {
+		return
+	}
+
+	type taggedCard struct {
+		name     string
+		quantity int
+	}
+	byTag := make(map[string][]taggedCard)
+	tagCounts := make(map[string]int)
+
+	for _, entry := range sortedEntries(mainboard) {
+		tags := authorTags[entry.Card.Name]
+		if len(tags) == 0 {
+			continue
+		}
+		seen := make(map[string]bool, len(tags))
+		for _, tag := range tags {
+			tag = strings.TrimSpace(tag)
+			if tag == "" || seen[tag] {
+				continue
+			}
+			seen[tag] = true
+			byTag[tag] = append(byTag[tag], taggedCard{name: entry.Card.Name, quantity: entry.Quantity})
+			tagCounts[tag] += entry.Quantity
+		}
+	}
+
+	if len(byTag) == 0 {
+		return
+	}
+
+	output.WriteString("\n## Tags\n\n")
+	for _, tag := range slices.Sorted(maps.Keys(byTag)) {
+		_, _ = fmt.Fprintf(output, "**%s (%d):**\n", tag, tagCounts[tag])
+		for _, c := range byTag[tag] {
+			_, _ = fmt.Fprintf(output, "- %dx %s\n", c.quantity, c.name)
+		}
+		output.WriteString("\n")
 	}
 }
 
@@ -325,7 +393,7 @@ func formatDeckHeader(deck *Deck) string {
 		_, _ = fmt.Fprintf(&output, "\n**Description:**\n%s\n", deck.Description)
 	}
 
-	writeBoard(&output, "Commanders", deck.Commanders)
+	writeBoard(&output, "Commanders", deck.Commanders, deck.AuthorTags)
 
 	return output.String()
 }
@@ -344,8 +412,10 @@ func FormatDeck(deck *Deck) string {
 
 	groups.Render(&output)
 
-	writeBoard(&output, "Sideboard", deck.Sideboard)
-	writeBoard(&output, "Maybeboard", deck.Maybeboard)
+	writeTags(&output, deck.Mainboard, deck.AuthorTags)
+
+	writeBoard(&output, "Sideboard", deck.Sideboard, deck.AuthorTags)
+	writeBoard(&output, "Maybeboard", deck.Maybeboard, deck.AuthorTags)
 
 	return output.String()
 }

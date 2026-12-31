@@ -11,7 +11,9 @@ import (
 
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/nathanmartins/mtg-mcp/internal/logging"
+	"github.com/nathanmartins/mtg-mcp/internal/mlmodel"
 	"github.com/nathanmartins/mtg-mcp/internal/mtgserver"
+	"github.com/nathanmartins/mtg-mcp/internal/workspace"
 )
 
 // errUnexpectedArgs reports positional arguments; the command takes flags only.
@@ -26,7 +28,11 @@ var (
 
 // logFileEnv overrides the default log file path, for setups such as Docker where passing a
 // flag is awkward. The --log-file flag wins over it.
-const logFileEnv = "MTG_MCP_LOG_FILE"
+const (
+	logFileEnv      = "MTG_MCP_LOG_FILE"
+	mlArtifactsEnv  = "MTG_MCP_ML_ARTIFACTS_DIR"
+	workspaceDirEnv = "MTG_MCP_WORKSPACE_DIR"
+)
 
 // exitUsage is the conventional exit status for invalid command-line usage, as the flag
 // package itself uses.
@@ -34,9 +40,11 @@ const exitUsage = 2
 
 // options are the command-line settings.
 type options struct {
-	showVersion bool
-	debug       bool
-	logFile     string
+	showVersion    bool
+	debug          bool
+	logFile        string
+	mlArtifactsDir string
+	workspaceDir   string
 }
 
 // parseOptions parses the command-line arguments (without the program name). Errors and
@@ -49,6 +57,10 @@ func parseOptions(args []string, getenv func(string) string, output io.Writer) (
 	fs.BoolVar(&opts.debug, "debug", false, "enable debug logging")
 	fs.StringVar(&opts.logFile, "log-file", cmp.Or(getenv(logFileEnv), logging.DefaultFilePath()),
 		"path of the log file (env "+logFileEnv+")")
+	fs.StringVar(&opts.mlArtifactsDir, "ml-artifacts-dir", cmp.Or(getenv(mlArtifactsEnv), mlmodel.DefaultArtifactsDir),
+		"directory containing 64D ML embedding artifacts (env "+mlArtifactsEnv+")")
+	fs.StringVar(&opts.workspaceDir, "workspace-dir", cmp.Or(getenv(workspaceDirEnv), workspace.DefaultWorkspaceDir),
+		"local Agent Workspace directory (env "+workspaceDirEnv+")")
 	if err := fs.Parse(args); err != nil {
 		return opts, fmt.Errorf("parse flags: %w", err)
 	}
@@ -93,7 +105,10 @@ func main() {
 		Str("build_date", buildDate).
 		Msg("Initializing MTG Commander MCP Server")
 
-	mtgServer, err := mtgserver.New()
+	mtgServer, err := mtgserver.NewWithConfig(mtgserver.Config{
+		MLArtifactsDir: opts.mlArtifactsDir,
+		WorkspaceDir:   opts.workspaceDir,
+	})
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to create MTG Commander server")
 	}

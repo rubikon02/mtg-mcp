@@ -172,6 +172,32 @@ information, rulings, pricing, deck validation tools, and multi-platform deck im
     - Optional `source` filter (`color_identity`, `all`, `set`) and `source_param` (e.g. set code `fdn`)
     - Configurable result `limit` (up to 200)
 
+#### Deck Math, Manabase & Probability Tools (4 tools)
+
+1. **calculate_karsten_lands** – Frank Karsten's Commander land formula (`31.42 + 3.13 × avgMV - 0.28 × earlyRampDraw`) in calculator mode or full deck mode (Moxfield / Archidekt / decklist) with MDFC weights (`0.74` untapped / `0.38` tapped), effective MV overrides, author-tag awareness, and heuristic candidate lists. Includes the explicit disclaimer that the formula is only a general directional guideline and you must judge early consistent ramp/draw yourself.
+2. **analyze_mana_base** – Colored mana pip analysis (strict vs proportional hybrid/Phyrexian/two-brid), Karsten 90% source requirements (T1–T4+), direct vs conditional/Treasure sources, hardest proactive vs reactive spells, and full land speed/group classification.
+3. **calculate_hypergeometric** – Exact `P(X = k)` and `P(X ≥ k)` hypergeometric probabilities, 7-card opening hand profile (`2–4` lands, ramp, draw, playable hand), and turn-by-turn density comparison tables.
+4. **simulate_opening_hands** – Monte Carlo 7-card opening hand simulator with strategy presets (`control`, `midrange`, `aggro`, `combo`, `custom`) and London Mulligan free-mulligan keep rate.
+
+#### Local 64D ML Model & Strategy DNA (4 tools, lazy-loaded pure Go)
+
+1. **recommend_next_commanders** – Score 3,700+ commanders using 64D latent embeddings, 12 style steering axes (`-2.0` to `+2.0`), portfolio novelty/contrast, continuous bracket fit, color filters, and proxy mode. Zero runtime dependency on Python or the Next.js app.
+2. **find_similar_commanders** – Find mechanically similar or most contrasting commanders in 64D space with Cardmarket EUR pricing and archetype tags.
+3. **recommend_cards_steerable** – Recommend Commander-legal cards from 32k+ embeddings steered along 12 style axes, respecting color identity and current deck exclusions.
+4. **analyze_deck_strategy_dna** – Pure oracle-text Strategy DNA analyzer (17 archetype categories, proactivity, threat visibility, board dependency, interaction style, signature cards).
+
+#### Bracket, Salt & Comparison Tools (3 tools)
+
+1. **evaluate_deck_bracket** – Dec 14, 2026 WotC 5-tier Commander Bracket evaluator (`Exhibition`, `Battlecruiser`, `Clash`, `High-Power`, `Unlimited`), 59 official Game Changers, 12 Permanent Fast Mana GC, MLD, Extra Turns, and live EDHREC combo cross-checking.
+2. **calculate_deck_salt** – EDHREC community Salt Score total, average, tier (`chill`/`seasoned`/`salty`/`toxic`), and top salt drivers.
+3. **compare_decks** – Deck-vs-deck diff across Moxfield, Archidekt, or decklists with similarity %, grouped cards, and primer rationales.
+
+#### Agent Workspace Tools (3 tools)
+
+1. **list_workspace_decks** – List deck analysis folders in `--workspace-dir` (default `C:\dev\mtg`).
+2. **get_workspace_deck** – Read `analysis.json` (with schema validation), `analysis.md`, `user-selection.json`, and available iterations.
+3. **validate_workspace_analysis** – Validate raw `analysis.json` content against the `mtg-deck-optimizer` Agent Workspace schema.
+
 ### Resources (Data Sources)
 
 1. **commander://rules** – Complete Commander format rules
@@ -193,6 +219,8 @@ information, rulings, pricing, deck validation tools, and multi-platform deck im
 4. **ui://mtg-card** - Card image widget for MCP Apps hosts
    - Linked from the `get_card_image` tool, so supporting hosts render the card inline
    - The tool also returns the image itself and its URL for hosts without MCP Apps support
+
+5. **commander://deckbuilding-heuristics** - Reference sheet for the Frank Karsten land formula (with mandatory caveats), MDFC weights, 90% colored source tables, Dec 2026 Commander Brackets (1–5), and 12 ML style steering axes
 
 ## Installation
 
@@ -233,6 +261,8 @@ Command-line flags:
 | `--version` | Print the version and exit |
 | `--debug` | Enable debug logging |
 | `--log-file PATH` | Write the log file to `PATH` (also settable with the `MTG_MCP_LOG_FILE` env var) |
+| `--ml-artifacts-dir PATH` | Directory containing lazy-loaded 64D ML JSON artifacts (env `MTG_MCP_ML_ARTIFACTS_DIR`, default `C:\dev\mtg-deck-optimizer\ml\artifacts`) |
+| `--workspace-dir PATH` | Local Agent Workspace directory (env `MTG_MCP_WORKSPACE_DIR`, default `C:\dev\mtg`) |
 
 Logs go to stderr and to a log file; stdout is reserved for the MCP protocol.
 By default the log file is `mtg-mcp/mtg-commander-server.log` in the user cache directory.

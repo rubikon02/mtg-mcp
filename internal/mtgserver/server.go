@@ -5,15 +5,19 @@ package mtgserver
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"github.com/BlueMonday/go-scryfall"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/nathanmartins/mtg-mcp/internal/archidekt"
+	"github.com/nathanmartins/mtg-mcp/internal/deckmath"
 	"github.com/nathanmartins/mtg-mcp/internal/edhrec"
+	"github.com/nathanmartins/mtg-mcp/internal/mlmodel"
 	"github.com/nathanmartins/mtg-mcp/internal/moxfield"
 	"github.com/nathanmartins/mtg-mcp/internal/recommander"
 	"github.com/nathanmartins/mtg-mcp/internal/rules"
+	"github.com/nathanmartins/mtg-mcp/internal/workspace"
 )
 
 const (
@@ -38,7 +42,27 @@ const (
 	defaultCardImageLanguage     = "en"
 	defaultCardImageSize         = imageSizeNormal
 	mimeTypeTextPlain            = "text/plain"
+	heuristicsResourceURI        = "commander://deckbuilding-heuristics"
 )
+
+// Config configures optional local paths for standalone ML artifacts and Agent Workspace.
+type Config struct {
+	MLArtifactsDir string
+	WorkspaceDir   string
+}
+
+// DefaultConfig reads MTG_MCP_ML_ARTIFACTS_DIR and MTG_MCP_WORKSPACE_DIR with app defaults.
+func DefaultConfig() Config {
+	mlDir := os.Getenv("MTG_MCP_ML_ARTIFACTS_DIR")
+	if mlDir == "" {
+		mlDir = mlmodel.DefaultArtifactsDir
+	}
+	wsDir := os.Getenv("MTG_MCP_WORKSPACE_DIR")
+	if wsDir == "" {
+		wsDir = workspace.DefaultWorkspaceDir
+	}
+	return Config{MLArtifactsDir: mlDir, WorkspaceDir: wsDir}
+}
 
 // Server wraps the MCP server with MTG-specific functionality.
 // New wires it to the production API clients; tests swap in clients pointed at httptest servers.
@@ -49,14 +73,21 @@ type Server struct {
 	edhrec         *edhrec.Client
 	recommander    *recommander.Client
 	rules          *rules.Cache
+	mlModel        *mlmodel.Store
+	workspace      *workspace.Store
 	// fetchExchangeRate and fetchImage reach the currency API and the card image CDN. New
 	// wires the live implementations; tests substitute stubs.
 	fetchExchangeRate func(ctx context.Context) (float64, error)
 	fetchImage        func(ctx context.Context, rawURL string) ([]byte, error)
 }
 
-// New creates a new MTG Commander MCP server.
+// New creates a new MTG Commander MCP server using DefaultConfig.
 func New() (*Server, error) {
+	return NewWithConfig(DefaultConfig())
+}
+
+// NewWithConfig creates a new MTG Commander MCP server with custom local artifact/workspace paths.
+func NewWithConfig(cfg Config) (*Server, error) {
 	client, err := newScryfallClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to create Scryfall client: %w", err)
@@ -69,6 +100,8 @@ func New() (*Server, error) {
 		edhrec:         edhrec.NewClient(),
 		recommander:    recommander.NewClient(),
 		rules:          &rules.Cache{},
+		mlModel:        mlmodel.NewStore(cfg.MLArtifactsDir),
+		workspace:      workspace.NewStore(cfg.WorkspaceDir),
 
 		fetchExchangeRate: getUSDToBRLRate,
 		fetchImage:        fetchCardImageBytes,
@@ -239,6 +272,10 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	s.registerRulesTools(mcpServer)
 	s.registerEDHRECTools(mcpServer)
 	s.registerRecommanderTools(mcpServer)
+	s.registerDeckMathTools(mcpServer)
+	s.registerMLTools(mcpServer)
+	s.registerEvalTools(mcpServer)
+	s.registerWorkspaceTools(mcpServer)
 }
 
 // registerCardImageTool registers the get_card_image tool and binds it to the
@@ -546,4 +583,182 @@ func (s *Server) registerResources(mcpServer *server.MCPServer) {
 		mcp.WithMIMEType(mimeMCPAppHTML),
 	)
 	mcpServer.AddResource(cardImageResource, s.handleCardImageUIResource)
+
+	heuristicsResource := mcp.NewResource(
+		heuristicsResourceURI,
+		"Commander Deckbuilding Heuristics & Models",
+		mcp.WithResourceDescription(
+			"Reference for Frank Karsten land formula (with mandatory caveats), MDFC weights, "+
+				"90% colored source tables, Dec 2026 Commander Brackets (1-5), and 12 ML style axes",
+		),
+		mcp.WithMIMEType(mimeTypeTextPlain),
+	)
+	mcpServer.AddResource(heuristicsResource, s.handleDeckbuildingHeuristics)
+}
+
+func (s *Server) registerDeckMathTools(mcpServer *server.MCPServer) {
+	mcpServer.AddTool(mcp.NewTool(
+		"calculate_karsten_lands",
+		mcp.WithDescription(
+			"Calculate Frank Karsten's Commander land formula (31.42 + 3.13*avgMV - 0.28*earlyRampDraw) "+
+				"in calculator mode OR full deck mode (Moxfield/Archidekt/decklist) with MDFC weights (0.74/0.38) "+
+				"and effective MV overrides. "+deckmath.KarstenDisclaimer,
+		),
+		mcp.WithNumber("avg_mv", mcp.Description("Average mana value of non-land cards (calculator mode)")),
+		mcp.WithNumber("cheap_ramp_draw_count", mcp.Description("Count of early consistent ramp/draw (calculator mode, or custom override in deck mode)")),
+		mcp.WithNumber("regular_lands", mcp.Description("Standard lands count (optional, calculator mode)")),
+		mcp.WithNumber("untapped_mdfc_count", mcp.Description("Untapped MDFC lands count, weight 0.74 (optional, calculator mode)")),
+		mcp.WithNumber("tapped_mdfc_count", mcp.Description("Tapped MDFC lands count, weight 0.38 (optional, calculator mode)")),
+		mcp.WithNumber("bounceland_count", mcp.Description("Ravnica bouncelands count, weight 1.0 (optional, calculator mode)")),
+		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID (deck mode)")),
+		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID (deck mode)")),
+		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array (deck mode)")),
+		mcp.WithString(paramCommander, mcp.Description("Commander name (optional with decklist)")),
+		mcp.WithBoolean("use_effective_mv", mcp.Description("Apply effective MV overrides like Blasphemous Act -> 1 (default: true)")),
+		mcp.WithString("effective_mv_overrides", mcp.Description("Optional JSON map of card name -> effective MV overrides")),
+	), s.handleCalculateKarstenLands)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"analyze_mana_base",
+		mcp.WithDescription("Analyze colored mana pips (strict vs proportional hybrid/Phyrexian), Karsten 90% source requirements (T1-T4+), direct vs conditional/Treasure sources, and land speed/group classification."),
+		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
+		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
+		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
+		mcp.WithString(paramCommander, mcp.Description("Commander name (optional with decklist)")),
+		mcp.WithString("colors", mcp.Description("Optional comma-separated color identity override, e.g. 'W,U,B'")),
+	), s.handleAnalyzeManaBase)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"calculate_hypergeometric",
+		mcp.WithDescription("Compute exact hypergeometric probabilities P(X=k) and P(X>=k), 7-card opening hand profile (2-4 lands, ramp, draw, playable hand), and turn-by-turn density comparison tables."),
+		mcp.WithNumber("population", mcp.Description("Total library size N (default: 99, max: 250)")),
+		mcp.WithNumber("successes", mcp.Description("Total successes K in library")),
+		mcp.WithNumber("sample_size", mcp.Description("Cards drawn/seen n (default: 7)")),
+		mcp.WithNumber("k", mcp.Description("Target count k (default: 1)")),
+		mcp.WithNumber("lands_count", mcp.Description("Optional lands count for opening-hand profile")),
+		mcp.WithNumber("ramp_count", mcp.Description("Optional ramp count for opening-hand profile")),
+		mcp.WithNumber("draw_count", mcp.Description("Optional draw count for opening-hand profile")),
+		mcp.WithString("density_counts", mcp.Description("Optional comma-separated package sizes, e.g. '8,10,12,14'")),
+		mcp.WithString("density_turns", mcp.Description("Optional comma-separated turns, e.g. '1,2,3,4,5'")),
+	), s.handleCalculateHypergeometric)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"simulate_opening_hands",
+		mcp.WithDescription("Run a Monte Carlo simulation of 7-card opening hands with strategy presets (control, midrange, aggro, combo, custom) and London Mulligan free-mulligan keep rate."),
+		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
+		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
+		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
+		mcp.WithString(paramCommander, mcp.Description("Commander name (optional with decklist)")),
+		mcp.WithString("preset", mcp.Description("Strategy preset: control, midrange (default), aggro, combo, custom")),
+		mcp.WithNumber("min_lands", mcp.Description("Override minimum lands")),
+		mcp.WithNumber("max_lands", mcp.Description("Override maximum lands")),
+		mcp.WithNumber("min_ramp", mcp.Description("Override minimum ramp pieces")),
+		mcp.WithNumber("min_draw", mcp.Description("Override minimum draw pieces")),
+		mcp.WithNumber("min_interaction", mcp.Description("Override minimum interaction pieces")),
+		mcp.WithNumber("iterations", mcp.Description("Number of hands to simulate (default: 10000, max: 50000)")),
+		mcp.WithNumber("seed", mcp.Description("Optional deterministic PRNG seed (0 = random)")),
+	), s.handleSimulateOpeningHands)
+}
+
+func (s *Server) registerMLTools(mcpServer *server.MCPServer) {
+	mcpServer.AddTool(mcp.NewTool(
+		"recommend_next_commanders",
+		mcp.WithDescription("Recommend next Commanders using lazy-loaded 64D embeddings (3700+ commanders), 12 style steering weights (-2.0 to +2.0), portfolio novelty/contrast, continuous bracket fit, color filters, and proxy mode. Standalone Go, no Python required."),
+		mcp.WithString("current_commanders", mcp.Description("Comma-separated current commanders (excluded & used for novelty contrast)")),
+		mcp.WithString("style_steering", mcp.Description("Optional JSON object of style axis -> weight (-2.0 to +2.0), e.g. '{\"spellslinger\": 1.5, \"stax_hatebears\": -1.0}'")),
+		mcp.WithNumber("novelty_weight", mcp.Description("Weight for contrast vs current commanders (default: 0.4)")),
+		mcp.WithNumber("target_bracket", mcp.Description("Continuous target bracket 1.0-5.0 (default: 2.5)")),
+		mcp.WithString("color_mode", mcp.Description("Color preference mode: any (default), different_colors, exact_colors, include_colors")),
+		mcp.WithString("colors", mcp.Description("Comma-separated target colors for exact_colors/include_colors, e.g. 'U,R'")),
+		mcp.WithBoolean("allow_proxies", mcp.Description("If true, disables price penalties")),
+		mcp.WithNumber("limit", mcp.Description("Max recommendations (default: 10, max: 50)")),
+	), s.handleRecommendNextCommanders)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"find_similar_commanders",
+		mcp.WithDescription("Find mechanically similar (or most contrasting) commanders in 64D embedding space with Cardmarket EUR pricing and archetype tags."),
+		mcp.WithString(paramCommander, mcp.Required(), mcp.Description("Reference commander name")),
+		mcp.WithString("mode", mcp.Description("'similar' (default) or 'contrast'")),
+		mcp.WithString("colors", mcp.Description("Optional comma-separated exact color filter, e.g. 'W,B,R'")),
+		mcp.WithNumber("limit", mcp.Description("Max results (default: 10, max: 50)")),
+	), s.handleFindSimilarCommanders)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"recommend_cards_steerable",
+		mcp.WithDescription("Recommend Commander-legal cards using lazy-loaded 64D embeddings (32k+ cards) steered along 12 style axes, respecting color identity, current deck exclusions, continuous bracket fit, and proxy mode."),
+		mcp.WithString(paramCommander, mcp.Description("Commander name (sets embedding anchor & color identity)")),
+		mcp.WithString("moxfield_deck_id", mcp.Description("Optional Moxfield deck ID/URL to auto-load commander and exclude current cards")),
+		mcp.WithString("decklist", mcp.Description("Optional decklist text of cards to exclude")),
+		mcp.WithString("current_cards", mcp.Description("Optional comma-separated card names to exclude")),
+		mcp.WithString("colors", mcp.Description("Optional comma-separated color identity override")),
+		mcp.WithString("style_steering", mcp.Description("Optional JSON object of style axis -> weight (-2.0 to +2.0)")),
+		mcp.WithNumber("target_bracket", mcp.Description("Continuous target bracket 1.0-5.0 (default: 2.5)")),
+		mcp.WithBoolean("allow_proxies", mcp.Description("If true, disables price penalties")),
+		mcp.WithNumber("limit", mcp.Description("Max recommendations (default: 20, max: 100)")),
+	), s.handleRecommendCardsSteerable)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"analyze_deck_strategy_dna",
+		mcp.WithDescription("Compute a deck's Strategy DNA (primary/secondary archetypes across 17 categories, proactivity, threat visibility, board dependency, interaction style, signature cards) purely from card oracle text."),
+		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
+		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
+		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
+		mcp.WithString(paramCommander, mcp.Description("Commander name (optional with decklist)")),
+	), s.handleAnalyzeDeckStrategyDNA)
+}
+
+func (s *Server) registerEvalTools(mcpServer *server.MCPServer) {
+	mcpServer.AddTool(mcp.NewTool(
+		"evaluate_deck_bracket",
+		mcp.WithDescription("Evaluate a Commander deck against the Dec 14, 2026 WotC 5-tier Commander Bracket rules (Exhibition/Battlecruiser/Clash/High-Power/Unlimited), 59 official Game Changers, 12 Permanent Fast Mana GC, MLD, Extra Turns, and EDHREC combo detection."),
+		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
+		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
+		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
+		mcp.WithString(paramCommander, mcp.Description("Commander name (optional with decklist)")),
+		mcp.WithNumber("declared_bracket", mcp.Description("Optional declared bracket override (1-5)")),
+		mcp.WithBoolean("check_combos", mcp.Description("Cross-check EDHREC combos for the deck's color identity (default: true)")),
+	), s.handleEvaluateDeckBracket)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"calculate_deck_salt",
+		mcp.WithDescription("Compute EDHREC community Salt Score (total, average, tier: chill/seasoned/salty/toxic) and list the saltiest cards in the deck."),
+		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
+		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
+		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
+		mcp.WithString(paramCommander, mcp.Description("Commander name (optional with decklist)")),
+	), s.handleCalculateDeckSalt)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"compare_decks",
+		mcp.WithDescription("Compare two Commander decks (Moxfield, Archidekt, or decklist) returning similarity %, shared cards, unique cards grouped by type, and primer rationales."),
+		mcp.WithString("deck_a_moxfield_deck_id", mcp.Description("Deck A Moxfield URL or public ID")),
+		mcp.WithString("deck_a_archidekt_deck_id", mcp.Description("Deck A Archidekt URL or numeric ID")),
+		mcp.WithString("deck_a_decklist", mcp.Description("Deck A decklist text/JSON")),
+		mcp.WithString("deck_a_commander", mcp.Description("Deck A commander (optional with decklist)")),
+		mcp.WithString("deck_b_moxfield_deck_id", mcp.Description("Deck B Moxfield URL or public ID")),
+		mcp.WithString("deck_b_archidekt_deck_id", mcp.Description("Deck B Archidekt URL or numeric ID")),
+		mcp.WithString("deck_b_decklist", mcp.Description("Deck B decklist text/JSON")),
+		mcp.WithString("deck_b_commander", mcp.Description("Deck B commander (optional with decklist)")),
+		mcp.WithBoolean("include_considering", mcp.Description("Include maybeboard/considering/sideboard cards (default: false)")),
+	), s.handleCompareDecks)
+}
+
+func (s *Server) registerWorkspaceTools(mcpServer *server.MCPServer) {
+	mcpServer.AddTool(mcp.NewTool(
+		"list_workspace_decks",
+		mcp.WithDescription("List deck analysis directories in the local Agent Workspace (default C:\\dev\\mtg)."),
+	), s.handleListWorkspaceDecks)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"get_workspace_deck",
+		mcp.WithDescription("Read analysis.json (with schema warnings), analysis.md, user-selection.json, and available iterations for a workspace deck."),
+		mcp.WithString("slug", mcp.Required(), mcp.Description("Deck folder slug in kebab-case")),
+		mcp.WithString("iteration", mcp.Description("Iteration id (default: 'latest')")),
+	), s.handleGetWorkspaceDeck)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"validate_workspace_analysis",
+		mcp.WithDescription("Validate an analysis.json payload against the mtg-deck-optimizer Agent Workspace schema."),
+		mcp.WithString("json", mcp.Required(), mcp.Description("Raw JSON content of analysis.json")),
+	), s.handleValidateWorkspaceAnalysis)
 }

@@ -93,3 +93,54 @@ func (s *Server) handleBannedListResource(
 		},
 	}, nil
 }
+
+func (s *Server) handleDeckbuildingHeuristics(
+	_ context.Context,
+	request mcp.ReadResourceRequest,
+) ([]mcp.ResourceContents, error) {
+	text := `# Commander Deckbuilding Heuristics & Models
+
+## 1. Frank Karsten Land Count Formula
+` + "`Target Lands = 31.42 + 3.13 × avgMV - 0.28 × (Early Consistent Ramp/Draw)`" + `
+
+> **Important Disclaimer:** This formula is ONLY a general directional guideline, NOT a rigid rule.
+> Even in calculator mode with ideal inputs, a specific deck can legitimately want a completely different land count
+> (Landfall, cantrip/loot shells, draw engines in the command zone, low-curve aggro/cEDH, mana-dork-heavy builds, etc.).
+> Always judge for yourself which cards genuinely act as early, consistent ramp or card draw vs. conditional engines.
+
+### MDFC Effective Land Weights
+- Regular land / Ravnica bounceland: **1.00**
+- Untapped MDFC (MH3 bolt lands, ZNR mythic 3-life lands): **0.74**
+- Tapped MDFC: **0.38**
+
+## 2. Karsten 90% Colored Source Requirements (99-Card Commander)
+| Pips | Turn | Recommended Sources |
+| --- | --- | --- |
+| 1 | T1 | 23 |
+| 1 | T2 | 20 |
+| 2 | T2 | 33 |
+| 1 | T3 | 16 |
+| 2 | T3 | 27 |
+| 3 | T3 | 37 |
+| 1 | T4 | 14 |
+| 2 | T4 | 22 |
+
+## 3. WotC Commander Brackets (Dec 14, 2026 Update — 5 Tiers)
+- **B1 Exhibition (~9t):** 0 Game Changers, no 2-card combos, no MLD.
+- **B2 Battlecruiser (~8t):** 0 Game Changers, no 2-card combos, no MLD.
+- **B3 Clash (~7t):** ≤3 Game Changers, **0 Permanent Fast Mana GC**, no 2-card combos, no MLD.
+- **B4 High-Power (~5t):** ≤6 Game Changers (**≤3 Permanent Fast Mana GC**), 2-card combos & extra turns allowed, no MLD.
+- **B5 Unlimited / cEDH (any turn):** Unrestricted (MLD, >6 GC, >3 Permanent Fast Mana GC).
+- Official Game Changers list: **59 cards** (12 Permanent Fast Mana GC; Sol Ring excluded).
+
+## 4. ML Model 12 Style Steering Axes (-2.0 to +2.0)
+` + "`big_creatures`" + `, ` + "`ramp_density`" + `, ` + "`cheat_into_play`" + `, ` + "`graveyard_recursion`" + `, ` + "`tokens_go_wide`" + `, ` + "`spellslinger`" + `, ` + "`aristocrats_sacrifice`" + `, ` + "`aikido_defensive`" + `, ` + "`instant_interaction`" + `, ` + "`stax_hatebears`" + `, ` + "`counters_plus1`" + `, ` + "`voltron_combat`" + `
+`
+	return []mcp.ResourceContents{
+		&mcp.TextResourceContents{
+			URI:      request.Params.URI,
+			MIMEType: mimeTypeTextPlain,
+			Text:     text,
+		},
+	}, nil
+}
