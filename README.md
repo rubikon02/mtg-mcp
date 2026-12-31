@@ -172,31 +172,31 @@ information, rulings, pricing, deck validation tools, and multi-platform deck im
     - Optional `source` filter (`color_identity`, `all`, `set`) and `source_param` (e.g. set code `fdn`)
     - Configurable result `limit` (up to 200)
 
-#### Deck Math, Manabase & Probability Tools (4 tools)
+#### Deck Math, Manabase & Probability Tools (`[Optimizer / Math]`, 4 tools)
 
-1. **calculate_karsten_lands** – Frank Karsten's Commander land formula (`31.42 + 3.13 × avgMV - 0.28 × earlyRampDraw`) in calculator mode or full deck mode (Moxfield / Archidekt / decklist) with MDFC weights (`0.74` untapped / `0.38` tapped), effective MV overrides, author-tag awareness, and heuristic candidate lists. Includes the explicit disclaimer that the formula is only a general directional guideline and you must judge early consistent ramp/draw yourself.
-2. **analyze_mana_base** – Colored mana pip analysis (strict vs proportional hybrid/Phyrexian/two-brid), Karsten 90% source requirements (T1–T4+), direct vs conditional/Treasure sources, hardest proactive vs reactive spells, and full land speed/group classification.
-3. **calculate_hypergeometric** – Exact `P(X = k)` and `P(X ≥ k)` hypergeometric probabilities, 7-card opening hand profile (`2–4` lands, ramp, draw, playable hand), and turn-by-turn density comparison tables.
-4. **simulate_opening_hands** – Monte Carlo 7-card opening hand simulator with strategy presets (`control`, `midrange`, `aggro`, `combo`, `custom`) and London Mulligan free-mulligan keep rate.
+1. **optimizer_karsten_lands** – Frank Karsten's Commander land formula (`31.42 + 3.13 × avgMV - 0.28 × earlyRampDraw`) in calculator mode or full deck mode (Moxfield / Archidekt / decklist) with MDFC weights (`0.74` untapped / `0.38` tapped), effective MV overrides, author-tag awareness, and heuristic candidate lists. Includes the explicit disclaimer that the formula is only a general directional guideline and you must judge early consistent ramp/draw yourself.
+2. **optimizer_mana_base** – Colored mana pip analysis (strict vs proportional hybrid/Phyrexian/two-brid), Karsten 90% source requirements (T1–T4+), direct vs conditional/Treasure sources, hardest proactive vs reactive spells, and full land speed/group classification.
+3. **optimizer_hypergeometric** – Exact `P(X = k)` and `P(X ≥ k)` hypergeometric probabilities, 7-card opening hand profile (`2–4` lands, ramp, draw, playable hand), and turn-by-turn density comparison tables.
+4. **optimizer_opening_hands** – Monte Carlo 7-card opening hand simulator with strategy presets (`control`, `midrange`, `aggro`, `combo`, `custom`) and London Mulligan free-mulligan keep rate.
 
-#### Local 64D ML Model & Strategy DNA (4 tools, lazy-loaded pure Go)
+#### Local 64D ML Model & Strategy DNA (`[Optimizer / Local ML]`, 4 tools, lazy-loaded pure Go)
 
-1. **recommend_next_commanders** – Score 3,700+ commanders using 64D latent embeddings, 12 style steering axes (`-2.0` to `+2.0`), portfolio novelty/contrast, continuous bracket fit, color filters, and proxy mode. Zero runtime dependency on Python or the Next.js app.
-2. **find_similar_commanders** – Find mechanically similar or most contrasting commanders in 64D space with Cardmarket EUR pricing and archetype tags.
-3. **recommend_cards_steerable** – Recommend Commander-legal cards from 32k+ embeddings steered along 12 style axes, respecting color identity and current deck exclusions.
-4. **analyze_deck_strategy_dna** – Pure oracle-text Strategy DNA analyzer (17 archetype categories, proactivity, threat visibility, board dependency, interaction style, signature cards).
+1. **optimizer_ml_next_commanders** – Score 3,700+ commanders using 64D latent embeddings, 12 style steering axes (`-2.0` to `+2.0`), portfolio novelty/contrast, continuous bracket fit, color filters, and proxy mode. Zero runtime dependency on Python or the Next.js app.
+2. **optimizer_ml_similar_commanders** – Find mechanically similar or most contrasting commanders in 64D space with Cardmarket EUR pricing and archetype tags.
+3. **optimizer_ml_recommend_cards** – Recommend Commander-legal cards from 32k+ embeddings steered along 12 style axes, respecting color identity and current deck exclusions.
+4. **optimizer_strategy_dna** – Pure oracle-text Strategy DNA analyzer (17 archetype categories, proactivity, threat visibility, board dependency, interaction style, signature cards).
 
-#### Bracket, Salt & Comparison Tools (3 tools)
+#### Bracket, Salt & Comparison Tools (`[Optimizer / Eval]`, 3 tools)
 
-1. **evaluate_deck_bracket** – Dec 14, 2026 WotC 5-tier Commander Bracket evaluator (`Exhibition`, `Battlecruiser`, `Clash`, `High-Power`, `Unlimited`), 59 official Game Changers, 12 Permanent Fast Mana GC, MLD, Extra Turns, and live EDHREC combo cross-checking.
-2. **calculate_deck_salt** – EDHREC community Salt Score total, average, tier (`chill`/`seasoned`/`salty`/`toxic`), and top salt drivers.
-3. **compare_decks** – Deck-vs-deck diff across Moxfield, Archidekt, or decklists with similarity %, grouped cards, and primer rationales.
+1. **optimizer_evaluate_bracket** – Dec 14, 2026 WotC 5-tier Commander Bracket evaluator (`Exhibition`, `Battlecruiser`, `Clash`, `High-Power`, `Unlimited`), 59 official Game Changers, 12 Permanent Fast Mana GC, MLD, Extra Turns, and live EDHREC combo cross-checking.
+2. **optimizer_deck_salt** – EDHREC community Salt Score total, average, tier (`chill`/`seasoned`/`salty`/`toxic`), and top salt drivers.
+3. **optimizer_compare_decks** – Deck-vs-deck diff across Moxfield, Archidekt, or decklists with similarity %, grouped cards, and primer rationales.
 
-#### Agent Workspace Tools (3 tools)
+#### Agent Workspace Tools (`[Optimizer / Workspace]`, 3 tools)
 
-1. **list_workspace_decks** – List deck analysis folders in `--workspace-dir` (default `C:\dev\mtg`).
-2. **get_workspace_deck** – Read `analysis.json` (with schema validation), `analysis.md`, `user-selection.json`, and available iterations.
-3. **validate_workspace_analysis** – Validate raw `analysis.json` content against the `mtg-deck-optimizer` Agent Workspace schema.
+1. **optimizer_workspace_list** – List deck analysis folders in `--workspace-dir` (default `C:\dev\mtg`).
+2. **optimizer_workspace_get** – Read `analysis.json` (with schema validation), `analysis.md`, `user-selection.json`, and available iterations.
+3. **optimizer_workspace_validate** – Validate raw `analysis.json` content against the `mtg-deck-optimizer` Agent Workspace schema.
 
 ### Resources (Data Sources)
 

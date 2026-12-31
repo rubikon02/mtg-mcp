@@ -73,59 +73,59 @@ func toolE2ECases() map[string]toolE2ECase {
 			map[string]any{paramCommander: testAtraxa, argLimit: 5.0},
 			[]string{testAtraxaShort},
 		},
-		"calculate_karsten_lands": {
+		"optimizer_karsten_lands": {
 			map[string]any{"avg_mv": 3.0, "cheap_ramp_draw_count": 10.0},
 			[]string{"ONLY a general directional guideline", "38.01"},
 		},
-		"calculate_hypergeometric": {
+		"optimizer_hypergeometric": {
 			map[string]any{"population": 99.0, "successes": 10.0, "sample_size": 7.0, "k": 1.0},
 			[]string{"P(X ≥ 1)"},
 		},
-		"analyze_mana_base": {
+		"optimizer_mana_base": {
 			map[string]any{paramCommander: testAtraxa, argDecklist: "1 Sol Ring\n35 Forest"},
 			[]string{"Mana Base & Color Health Analysis"},
 		},
-		"simulate_opening_hands": {
+		"optimizer_opening_hands": {
 			map[string]any{paramCommander: testAtraxa, argDecklist: "1 Sol Ring\n35 Forest", "iterations": 200.0},
 			[]string{"Opening Hand Monte Carlo Simulation"},
 		},
-		"analyze_deck_strategy_dna": {
+		"optimizer_strategy_dna": {
 			map[string]any{paramCommander: testAtraxa, argDecklist: "1 Sol Ring\n1 Blood Artist\n1 Zulaport Cutthroat"},
 			[]string{"Deck Strategy DNA"},
 		},
-		"evaluate_deck_bracket": {
+		"optimizer_evaluate_bracket": {
 			map[string]any{paramCommander: testAtraxa, argDecklist: "1 Sol Ring\n1 Ancient Tomb", "check_combos": false},
 			[]string{"Commander Bracket Evaluation"},
 		},
-		"calculate_deck_salt": {
+		"optimizer_deck_salt": {
 			map[string]any{paramCommander: testAtraxa, argDecklist: "1 Sol Ring\n1 Armageddon"},
 			[]string{"EDHREC Salt Score Analysis"},
 		},
-		"compare_decks": {
+		"optimizer_compare_decks": {
 			map[string]any{"deck_a_decklist": "1 Sol Ring\n1 Opt", "deck_b_decklist": "1 Sol Ring\n1 Ponder"},
 			[]string{"Deck Comparison"},
 		},
-		"recommend_next_commanders": {
+		"optimizer_ml_next_commanders": {
 			map[string]any{"limit": 3.0},
 			[]string{"Next Commander Recommendations"},
 		},
-		"find_similar_commanders": {
+		"optimizer_ml_similar_commanders": {
 			map[string]any{paramCommander: testAtraxa, "limit": 3.0},
 			[]string{"Similar Commanders"},
 		},
-		"recommend_cards_steerable": {
+		"optimizer_ml_recommend_cards": {
 			map[string]any{paramCommander: testAtraxa, "limit": 5.0},
 			[]string{"Style-Steered Card Recommendations"},
 		},
-		"list_workspace_decks": {
+		"optimizer_workspace_list": {
 			map[string]any{},
 			[]string{"Agent Workspace Decks"},
 		},
-		"get_workspace_deck": {
+		"optimizer_workspace_get": {
 			map[string]any{"slug": "octavia-living-thesis"},
 			[]string{"Workspace Deck"},
 		},
-		"validate_workspace_analysis": {
+		"optimizer_workspace_validate": {
 			map[string]any{"json": `{"version":2}`},
 			[]string{"INVALID"},
 		},

@@ -120,7 +120,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	searchCardsTool := mcp.NewTool(
 		"search_cards",
 		mcp.WithDescription(
-			"Search for Magic: The Gathering cards by name, type, color, or other criteria using Scryfall search syntax",
+			"[Scryfall] Search for Magic: The Gathering cards by name, type, color, or other criteria using Scryfall search syntax",
 		),
 		mcp.WithString("query",
 			mcp.Required(),
@@ -136,7 +136,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	cardDetailsTool := mcp.NewTool(
 		"get_card_details",
 		mcp.WithDescription(
-			"Get detailed information about a specific Magic: The Gathering card including rules text, mana cost, type, and more",
+			"[Scryfall] Get detailed information about a specific Magic: The Gathering card including rules text, mana cost, type, and more",
 		),
 		mcp.WithString(paramName,
 			mcp.Required(),
@@ -149,7 +149,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	legalityTool := mcp.NewTool(
 		"check_commander_legality",
 		mcp.WithDescription(
-			"Check if a card is legal in Commander format and get its legality status across all formats",
+			"[Scryfall] Check if a card is legal in Commander format and get its legality status across all formats",
 		),
 		mcp.WithString(paramName,
 			mcp.Required(),
@@ -160,7 +160,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 
 	// Tool 4: Get Card Rulings
 	rulingsTool := mcp.NewTool("get_card_rulings",
-		mcp.WithDescription("Get official rulings and clarifications for a Magic: The Gathering card"),
+		mcp.WithDescription("[Scryfall] Get official rulings and clarifications for a Magic: The Gathering card"),
 		mcp.WithString(paramName,
 			mcp.Required(),
 			mcp.Description("Card name to get rulings for"),
@@ -172,7 +172,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	priceTool := mcp.NewTool(
 		"get_card_price",
 		mcp.WithDescription(
-			"Get current pricing for a Magic: The Gathering card in USD, EUR, and BRL (Brazilian Real via conversion)",
+			"[Scryfall] Get current pricing for a Magic: The Gathering card in USD, EUR, and BRL (Brazilian Real via conversion)",
 		),
 		mcp.WithString(paramName,
 			mcp.Required(),
@@ -186,7 +186,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 
 	// Tool 6: Get Banned List
 	bannedListTool := mcp.NewTool("get_banned_list",
-		mcp.WithDescription("Get the current list of cards banned in Commander format"),
+		mcp.WithDescription("[Scryfall] Get the current list of cards banned in Commander format"),
 	)
 	mcpServer.AddTool(bannedListTool, s.handleGetBannedList)
 
@@ -194,7 +194,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	validateDeckTool := mcp.NewTool(
 		"validate_deck",
 		mcp.WithDescription(
-			"Validate a Commander deck for format legality (100 cards, singleton, color identity, banned cards)",
+			"[Scryfall] Validate a Commander deck for format legality (100 cards, singleton, color identity, banned cards)",
 		),
 		mcp.WithString(paramCommander,
 			mcp.Required(),
@@ -214,7 +214,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	moxfieldDeckTool := mcp.NewTool(
 		"get_moxfield_deck",
 		mcp.WithDescription(
-			"Fetch a deck from Moxfield by URL or deck ID, includes full decklist, metadata, and statistics",
+			"[Moxfield] Fetch a deck from Moxfield by URL or deck ID, includes full decklist, metadata, and statistics",
 		),
 		mcp.WithString("deck_id",
 			mcp.Required(),
@@ -225,7 +225,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 
 	// Tool 9: Get User Decks from Moxfield
 	moxfieldUserDecksTool := mcp.NewTool("get_moxfield_user_decks",
-		mcp.WithDescription("Get a list of decks for a specific Moxfield user"),
+		mcp.WithDescription("[Moxfield] Get a list of decks for a specific Moxfield user"),
 		mcp.WithString("username",
 			mcp.Required(),
 			mcp.Description("Moxfield username"),
@@ -240,7 +240,7 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 	searchMoxfieldDecksTool := mcp.NewTool(
 		"search_moxfield_decks",
 		mcp.WithDescription(
-			"Search Moxfield for decks built around a commander, with pagination and sorting",
+			"[Moxfield] Search Moxfield for decks built around a commander, with pagination and sorting",
 		),
 		mcp.WithString(paramCommander,
 			mcp.Required(),
@@ -286,7 +286,7 @@ func (s *Server) registerCardImageTool(mcpServer *server.MCPServer) {
 	cardImageTool := mcp.NewTool(
 		"get_card_image",
 		mcp.WithDescription(
-			"Get the image of a Magic: The Gathering card, preferring the requested language and "+
+			"[Scryfall] Get the image of a Magic: The Gathering card, preferring the requested language and "+
 				"falling back to English. Returns the image inline plus its direct URL.",
 		),
 		mcp.WithString(paramName,
@@ -336,7 +336,7 @@ func (s *Server) registerArchidektTools(mcpServer *server.MCPServer) {
 	archidektDeckTool := mcp.NewTool(
 		"get_archidekt_deck",
 		mcp.WithDescription(
-			"Fetch a deck from Archidekt by URL or numeric deck ID, includes full decklist and metadata",
+			"[Archidekt] Fetch a deck from Archidekt by URL or numeric deck ID, includes full decklist and metadata",
 		),
 		mcp.WithString("deck_id",
 			mcp.Required(),
@@ -354,7 +354,7 @@ func (s *Server) registerArchidektTools(mcpServer *server.MCPServer) {
 	// Tool 15: Get Archidekt User Decks
 	archidektUserDecksTool := mcp.NewTool(
 		"get_archidekt_user_decks",
-		mcp.WithDescription("Get a list of public decks for a specific Archidekt user"),
+		mcp.WithDescription("[Archidekt] Get a list of public decks for a specific Archidekt user"),
 		mcp.WithString("username",
 			mcp.Required(),
 			mcp.Description("Archidekt username"),
@@ -369,7 +369,7 @@ func (s *Server) registerArchidektTools(mcpServer *server.MCPServer) {
 	searchArchidektDecksTool := mcp.NewTool(
 		"search_archidekt_decks",
 		mcp.WithDescription(
-			"Search public Commander decks on Archidekt by commander name, with pagination and sorting",
+			"[Archidekt] Search public Commander decks on Archidekt by commander name, with pagination and sorting",
 		),
 		mcp.WithString(paramCommander,
 			mcp.Required(),
@@ -411,7 +411,7 @@ func (s *Server) registerRulesTools(mcpServer *server.MCPServer) {
 	// Tool 17: Get Rule
 	getRuleTool := mcp.NewTool(
 		"get_rule",
-		mcp.WithDescription("Get a specific Comprehensive Rule by number (e.g. '702.19'); includes its subrules"),
+		mcp.WithDescription("[Rules] Get a specific Comprehensive Rule by number (e.g. '702.19'); includes its subrules"),
 		mcp.WithString("rule",
 			mcp.Required(),
 			mcp.Description("Rule number, e.g. '702.19' or a subrule like '702.19a'"),
@@ -422,7 +422,7 @@ func (s *Server) registerRulesTools(mcpServer *server.MCPServer) {
 	// Tool 18: Search Rules
 	searchRulesTool := mcp.NewTool(
 		"search_rules",
-		mcp.WithDescription("Search the Comprehensive Rules text by keyword"),
+		mcp.WithDescription("[Rules] Search the Comprehensive Rules text by keyword"),
 		mcp.WithString("keyword",
 			mcp.Required(),
 			mcp.Description("Keyword or phrase to search for"),
@@ -436,7 +436,7 @@ func (s *Server) registerRulesTools(mcpServer *server.MCPServer) {
 	// Tool 19: Get Glossary Term
 	glossaryTool := mcp.NewTool(
 		"get_glossary_term",
-		mcp.WithDescription("Get a Comprehensive Rules glossary definition by term"),
+		mcp.WithDescription("[Rules] Get a Comprehensive Rules glossary definition by term"),
 		mcp.WithString("term",
 			mcp.Required(),
 			mcp.Description("Glossary term, e.g. 'Trample'"),
@@ -452,7 +452,7 @@ func (s *Server) registerEDHRECTools(mcpServer *server.MCPServer) {
 	edhrecRecommendationsTool := mcp.NewTool(
 		"get_edhrec_recommendations",
 		mcp.WithDescription(
-			"Get EDHREC card recommendations for a specific commander, including high synergy cards, top cards, and statistics",
+			"[EDHREC] Get EDHREC card recommendations for a specific commander, including high synergy cards, top cards, and statistics",
 		),
 		mcp.WithString(paramCommander,
 			mcp.Required(),
@@ -476,7 +476,7 @@ func (s *Server) registerEDHRECTools(mcpServer *server.MCPServer) {
 
 	// Tool 12: Get EDHREC Combos
 	edhrecCombosTool := mcp.NewTool("get_edhrec_combos",
-		mcp.WithDescription("Get popular card combos for a color combination from EDHREC"),
+		mcp.WithDescription("[EDHREC] Get popular card combos for a color combination from EDHREC"),
 		mcp.WithString(
 			"colors",
 			mcp.Required(),
@@ -495,7 +495,7 @@ func (s *Server) registerEDHRECTools(mcpServer *server.MCPServer) {
 	edhrecSetCardsTool := mcp.NewTool(
 		"get_edhrec_set_cards",
 		mcp.WithDescription(
-			"Get the Commander-relevant cards of a Magic set from EDHREC: the new commanders the set "+
+			"[EDHREC] Get the Commander-relevant cards of a Magic set from EDHREC: the new commanders the set "+
 				"introduced with their deck counts, and the set's cards with the share of eligible "+
 				"decks playing them",
 		),
@@ -517,7 +517,7 @@ func (s *Server) registerRecommanderTools(mcpServer *server.MCPServer) {
 	recommanderTool := mcp.NewTool(
 		"get_recommander_recommendations",
 		mcp.WithDescription(
-			"Get machine-learning Commander card recommendations from Recommander (https://recommander.cards/api/), "+
+			"[Recommander] Get machine-learning Commander card recommendations from Recommander (https://recommander.cards/api/), "+
 				"powered by matrix factorization over community decklists. Supports commander names, partial decklists, "+
 				"or direct Moxfield deck URLs/IDs.",
 		),
@@ -598,9 +598,9 @@ func (s *Server) registerResources(mcpServer *server.MCPServer) {
 
 func (s *Server) registerDeckMathTools(mcpServer *server.MCPServer) {
 	mcpServer.AddTool(mcp.NewTool(
-		"calculate_karsten_lands",
+		"optimizer_karsten_lands",
 		mcp.WithDescription(
-			"Calculate Frank Karsten's Commander land formula (31.42 + 3.13*avgMV - 0.28*earlyRampDraw) "+
+			"[Optimizer / Math] Calculate Frank Karsten's Commander land formula (31.42 + 3.13*avgMV - 0.28*earlyRampDraw) "+
 				"in calculator mode OR full deck mode (Moxfield/Archidekt/decklist) with MDFC weights (0.74/0.38) "+
 				"and effective MV overrides. "+deckmath.KarstenDisclaimer,
 		),
@@ -619,8 +619,8 @@ func (s *Server) registerDeckMathTools(mcpServer *server.MCPServer) {
 	), s.handleCalculateKarstenLands)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"analyze_mana_base",
-		mcp.WithDescription("Analyze colored mana pips (strict vs proportional hybrid/Phyrexian), Karsten 90% source requirements (T1-T4+), direct vs conditional/Treasure sources, and land speed/group classification."),
+		"optimizer_mana_base",
+		mcp.WithDescription("[Optimizer / Math] Analyze colored mana pips (strict vs proportional hybrid/Phyrexian), Karsten 90% source requirements (T1-T4+), direct vs conditional/Treasure sources, and land speed/group classification."),
 		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
 		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
 		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
@@ -629,8 +629,8 @@ func (s *Server) registerDeckMathTools(mcpServer *server.MCPServer) {
 	), s.handleAnalyzeManaBase)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"calculate_hypergeometric",
-		mcp.WithDescription("Compute exact hypergeometric probabilities P(X=k) and P(X>=k), 7-card opening hand profile (2-4 lands, ramp, draw, playable hand), and turn-by-turn density comparison tables."),
+		"optimizer_hypergeometric",
+		mcp.WithDescription("[Optimizer / Math] Compute exact hypergeometric probabilities P(X=k) and P(X>=k), 7-card opening hand profile (2-4 lands, ramp, draw, playable hand), and turn-by-turn density comparison tables."),
 		mcp.WithNumber("population", mcp.Description("Total library size N (default: 99, max: 250)")),
 		mcp.WithNumber("successes", mcp.Description("Total successes K in library")),
 		mcp.WithNumber("sample_size", mcp.Description("Cards drawn/seen n (default: 7)")),
@@ -643,8 +643,8 @@ func (s *Server) registerDeckMathTools(mcpServer *server.MCPServer) {
 	), s.handleCalculateHypergeometric)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"simulate_opening_hands",
-		mcp.WithDescription("Run a Monte Carlo simulation of 7-card opening hands with strategy presets (control, midrange, aggro, combo, custom) and London Mulligan free-mulligan keep rate."),
+		"optimizer_opening_hands",
+		mcp.WithDescription("[Optimizer / Math] Run a Monte Carlo simulation of 7-card opening hands with strategy presets (control, midrange, aggro, combo, custom) and London Mulligan free-mulligan keep rate."),
 		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
 		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
 		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
@@ -662,8 +662,8 @@ func (s *Server) registerDeckMathTools(mcpServer *server.MCPServer) {
 
 func (s *Server) registerMLTools(mcpServer *server.MCPServer) {
 	mcpServer.AddTool(mcp.NewTool(
-		"recommend_next_commanders",
-		mcp.WithDescription("Recommend next Commanders using lazy-loaded 64D embeddings (3700+ commanders), 12 style steering weights (-2.0 to +2.0), portfolio novelty/contrast, continuous bracket fit, color filters, and proxy mode. Standalone Go, no Python required."),
+		"optimizer_ml_next_commanders",
+		mcp.WithDescription("[Optimizer / Local ML] Recommend next Commanders using lazy-loaded 64D embeddings (3700+ commanders), 12 style steering weights (-2.0 to +2.0), portfolio novelty/contrast, continuous bracket fit, color filters, and proxy mode. Standalone Go, no Python required."),
 		mcp.WithString("current_commanders", mcp.Description("Comma-separated current commanders (excluded & used for novelty contrast)")),
 		mcp.WithString("style_steering", mcp.Description("Optional JSON object of style axis -> weight (-2.0 to +2.0), e.g. '{\"spellslinger\": 1.5, \"stax_hatebears\": -1.0}'")),
 		mcp.WithNumber("novelty_weight", mcp.Description("Weight for contrast vs current commanders (default: 0.4)")),
@@ -675,8 +675,8 @@ func (s *Server) registerMLTools(mcpServer *server.MCPServer) {
 	), s.handleRecommendNextCommanders)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"find_similar_commanders",
-		mcp.WithDescription("Find mechanically similar (or most contrasting) commanders in 64D embedding space with Cardmarket EUR pricing and archetype tags."),
+		"optimizer_ml_similar_commanders",
+		mcp.WithDescription("[Optimizer / Local ML] Find mechanically similar (or most contrasting) commanders in 64D embedding space with Cardmarket EUR pricing and archetype tags."),
 		mcp.WithString(paramCommander, mcp.Required(), mcp.Description("Reference commander name")),
 		mcp.WithString("mode", mcp.Description("'similar' (default) or 'contrast'")),
 		mcp.WithString("colors", mcp.Description("Optional comma-separated exact color filter, e.g. 'W,B,R'")),
@@ -684,8 +684,8 @@ func (s *Server) registerMLTools(mcpServer *server.MCPServer) {
 	), s.handleFindSimilarCommanders)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"recommend_cards_steerable",
-		mcp.WithDescription("Recommend Commander-legal cards using lazy-loaded 64D embeddings (32k+ cards) steered along 12 style axes, respecting color identity, current deck exclusions, continuous bracket fit, and proxy mode."),
+		"optimizer_ml_recommend_cards",
+		mcp.WithDescription("[Optimizer / Local ML] Recommend Commander-legal cards using lazy-loaded 64D embeddings (32k+ cards) steered along 12 style axes, respecting color identity, current deck exclusions, continuous bracket fit, and proxy mode."),
 		mcp.WithString(paramCommander, mcp.Description("Commander name (sets embedding anchor & color identity)")),
 		mcp.WithString("moxfield_deck_id", mcp.Description("Optional Moxfield deck ID/URL to auto-load commander and exclude current cards")),
 		mcp.WithString("decklist", mcp.Description("Optional decklist text of cards to exclude")),
@@ -698,8 +698,8 @@ func (s *Server) registerMLTools(mcpServer *server.MCPServer) {
 	), s.handleRecommendCardsSteerable)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"analyze_deck_strategy_dna",
-		mcp.WithDescription("Compute a deck's Strategy DNA (primary/secondary archetypes across 17 categories, proactivity, threat visibility, board dependency, interaction style, signature cards) purely from card oracle text."),
+		"optimizer_strategy_dna",
+		mcp.WithDescription("[Optimizer / Local ML] Compute a deck's Strategy DNA (primary/secondary archetypes across 17 categories, proactivity, threat visibility, board dependency, interaction style, signature cards) purely from card oracle text."),
 		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
 		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
 		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
@@ -709,8 +709,8 @@ func (s *Server) registerMLTools(mcpServer *server.MCPServer) {
 
 func (s *Server) registerEvalTools(mcpServer *server.MCPServer) {
 	mcpServer.AddTool(mcp.NewTool(
-		"evaluate_deck_bracket",
-		mcp.WithDescription("Evaluate a Commander deck against the Dec 14, 2026 WotC 5-tier Commander Bracket rules (Exhibition/Battlecruiser/Clash/High-Power/Unlimited), 59 official Game Changers, 12 Permanent Fast Mana GC, MLD, Extra Turns, and EDHREC combo detection."),
+		"optimizer_evaluate_bracket",
+		mcp.WithDescription("[Optimizer / Eval] Evaluate a Commander deck against the Dec 14, 2026 WotC 5-tier Commander Bracket rules (Exhibition/Battlecruiser/Clash/High-Power/Unlimited), 59 official Game Changers, 12 Permanent Fast Mana GC, MLD, Extra Turns, and EDHREC combo detection."),
 		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
 		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
 		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
@@ -720,8 +720,8 @@ func (s *Server) registerEvalTools(mcpServer *server.MCPServer) {
 	), s.handleEvaluateDeckBracket)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"calculate_deck_salt",
-		mcp.WithDescription("Compute EDHREC community Salt Score (total, average, tier: chill/seasoned/salty/toxic) and list the saltiest cards in the deck."),
+		"optimizer_deck_salt",
+		mcp.WithDescription("[Optimizer / Eval] Compute EDHREC community Salt Score (total, average, tier: chill/seasoned/salty/toxic) and list the saltiest cards in the deck."),
 		mcp.WithString("moxfield_deck_id", mcp.Description("Moxfield deck URL or public ID")),
 		mcp.WithString("archidekt_deck_id", mcp.Description("Archidekt deck URL or numeric ID")),
 		mcp.WithString("decklist", mcp.Description("Decklist as text or JSON array")),
@@ -729,8 +729,8 @@ func (s *Server) registerEvalTools(mcpServer *server.MCPServer) {
 	), s.handleCalculateDeckSalt)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"compare_decks",
-		mcp.WithDescription("Compare two Commander decks (Moxfield, Archidekt, or decklist) returning similarity %, shared cards, unique cards grouped by type, and primer rationales."),
+		"optimizer_compare_decks",
+		mcp.WithDescription("[Optimizer / Eval] Compare two Commander decks (Moxfield, Archidekt, or decklist) returning similarity %, shared cards, unique cards grouped by type, and primer rationales."),
 		mcp.WithString("deck_a_moxfield_deck_id", mcp.Description("Deck A Moxfield URL or public ID")),
 		mcp.WithString("deck_a_archidekt_deck_id", mcp.Description("Deck A Archidekt URL or numeric ID")),
 		mcp.WithString("deck_a_decklist", mcp.Description("Deck A decklist text/JSON")),
@@ -745,20 +745,20 @@ func (s *Server) registerEvalTools(mcpServer *server.MCPServer) {
 
 func (s *Server) registerWorkspaceTools(mcpServer *server.MCPServer) {
 	mcpServer.AddTool(mcp.NewTool(
-		"list_workspace_decks",
-		mcp.WithDescription("List deck analysis directories in the local Agent Workspace (default C:\\dev\\mtg)."),
+		"optimizer_workspace_list",
+		mcp.WithDescription("[Optimizer / Workspace] List deck analysis directories in the local Agent Workspace (default C:\\dev\\mtg)."),
 	), s.handleListWorkspaceDecks)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"get_workspace_deck",
-		mcp.WithDescription("Read analysis.json (with schema warnings), analysis.md, user-selection.json, and available iterations for a workspace deck."),
+		"optimizer_workspace_get",
+		mcp.WithDescription("[Optimizer / Workspace] Read analysis.json (with schema warnings), analysis.md, user-selection.json, and available iterations for a workspace deck."),
 		mcp.WithString("slug", mcp.Required(), mcp.Description("Deck folder slug in kebab-case")),
 		mcp.WithString("iteration", mcp.Description("Iteration id (default: 'latest')")),
 	), s.handleGetWorkspaceDeck)
 
 	mcpServer.AddTool(mcp.NewTool(
-		"validate_workspace_analysis",
-		mcp.WithDescription("Validate an analysis.json payload against the mtg-deck-optimizer Agent Workspace schema."),
+		"optimizer_workspace_validate",
+		mcp.WithDescription("[Optimizer / Workspace] Validate an analysis.json payload against the mtg-deck-optimizer Agent Workspace schema."),
 		mcp.WithString("json", mcp.Required(), mcp.Description("Raw JSON content of analysis.json")),
 	), s.handleValidateWorkspaceAnalysis)
 }
