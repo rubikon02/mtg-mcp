@@ -108,6 +108,9 @@ func main() {
 	mtgServer, err := mtgserver.NewWithConfig(mtgserver.Config{
 		MLArtifactsDir: opts.mlArtifactsDir,
 		WorkspaceDir:   opts.workspaceDir,
+		AppURL:         os.Getenv("MTG_APP_URL"),
+		SyncToken:      os.Getenv("MTG_SYNC_TOKEN"),
+		MirrorDir:      os.Getenv("MTG_MIRROR_DIR"),
 	})
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to create MTG Commander server")
