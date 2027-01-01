@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,7 +15,7 @@ import (
 )
 
 // DefaultWorkspaceDir is the default local Agent Workspace directory shared with mtg-deck-optimizer.
-const DefaultWorkspaceDir = `C:\dev\mtg`
+const DefaultWorkspaceDir = `./workspaces`
 
 var (
 	validSlugRx = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
@@ -25,9 +26,12 @@ var (
 	errDeckMissing = errors.New("workspace deck not found")
 )
 
-// Store provides safe read-only access and schema validation over a workspace root directory.
+// Store provides safe access and schema validation over a local workspace root directory
+// or a remote MTG Deck Optimizer HTTPS deployment.
 type Store struct {
 	rootDir string
+	remote  RemoteConfig
+	client  *http.Client
 }
 
 // NewStore creates a workspace store rooted at rootDir.

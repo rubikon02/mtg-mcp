@@ -1,5 +1,42 @@
 # MTG Commander MCP Server
 
+> **Credits / Fork of [`nathanmartins/mtg-mcp`](https://github.com/nathanmartins/mtg-mcp)** (MIT License, `Copyright (c) 2026 Nathan S. Martins`).
+>
+> **Extensions added in this fork:**
+> - Moxfield `authorTags` rendering and `get_moxfield_user_profile` (bio lists `Playing` / `Brewing` / `On Hold`, bookmark API, compact `roster-summary`)
+> - Recommander ML card recommendations (`get_recommander_recommendations`)
+> - Pure-Go deck math (`optimizer_karsten_lands`, `optimizer_mana_base`, `optimizer_hypergeometric`, `optimizer_opening_hands`)
+> - Dec 14, 2026 Commander Bracket evaluator (`optimizer_evaluate_bracket`), Salt Score (`optimizer_deck_salt`), and deck compare (`optimizer_compare_decks`)
+> - Lazy-loaded 64D embedding inference (`optimizer_ml_next_commanders`, `optimizer_ml_similar_commanders`, `optimizer_ml_recommend_cards`, `optimizer_strategy_dna`)
+> - Agent Workspace tools (`optimizer_workspace_list`, `optimizer_workspace_get`, `optimizer_workspace_save`, `optimizer_workspace_validate`) with both local filesystem and **remote HTTPS Sync Token mode** (+ optional local `MTG_MIRROR_DIR` backup)
+
+## 5-Minute Setup Guide (Windows / Linux / macOS)
+
+1. Download the binary archive for your OS from **GitHub Releases** and extract `mtg-mcp` (or `mtg-mcp.exe` on Windows).
+2. Add it to your MCP client config (OpenCode, Antigravity, or Claude Desktop):
+
+```json
+{
+  "mcpServers": {
+    "mtg-commander": {
+      "command": "/path/to/mtg-mcp",
+      "args": [],
+      "env": {
+        "MTG_APP_URL": "https://your-app.vercel.app",
+        "MTG_SYNC_TOKEN": "mtg-xxxxx-xxxxx-xxxxx-xxxxx-xxxxxx",
+        "MTG_MIRROR_DIR": "/path/to/local-backup"
+      }
+    }
+  }
+}
+```
+
+- **Local-only mode:** omit `MTG_APP_URL` and `MTG_SYNC_TOKEN` (defaults to `./workspaces`, override with `MTG_MCP_WORKSPACE_DIR`).
+- **Cloud Sync mode:** set `MTG_APP_URL` + `MTG_SYNC_TOKEN` (generated in the web app's *Sync / Backup* modal). Optionally set `MTG_MIRROR_DIR` to keep local backup copies of every saved `analysis.json` / `analysis.md`.
+- **Standalone ML tools:** optionally set `MTG_MCP_ML_ARTIFACTS_DIR` pointing to pre-trained 64D embedding artifacts.
+
+---
+
 <!-- markdownlint-disable-next-line MD013 -->
 [![CI](https://github.com/nathanmartins/mtg-mcp/actions/workflows/ci.yaml/badge.svg)](https://github.com/nathanmartins/mtg-mcp/actions/workflows/ci.yaml) [![CD](https://github.com/nathanmartins/mtg-mcp/actions/workflows/cd.yaml/badge.svg?event=push)](https://github.com/nathanmartins/mtg-mcp/actions/workflows/cd.yaml) [![Lint](https://github.com/nathanmartins/mtg-mcp/actions/workflows/lint.yaml/badge.svg)](https://github.com/nathanmartins/mtg-mcp/actions/workflows/lint.yaml) ![Coverage](https://img.shields.io/badge/Coverage-92.8%25-green)
 

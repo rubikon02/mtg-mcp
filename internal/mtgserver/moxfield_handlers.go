@@ -2,6 +2,7 @@ package mtgserver
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 
@@ -82,6 +83,57 @@ func (s *Server) handleGetMoxfieldUserDecks(
 		_, _ = fmt.Fprintf(&output, "   - URL: %s\n\n", deck.PublicURL)
 	}
 
+	return mcp.NewToolResultText(output.String()), nil
+}
+
+func (s *Server) handleGetMoxfieldUserProfile(
+	ctx context.Context,
+	request mcp.CallToolRequest,
+) (*mcp.CallToolResult, error) {
+	username, err := request.RequireString("username")
+	if err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+
+	rawLists := stringArg(request.GetArguments(), "lists", "")
+	var extraLists []string
+	if strings.TrimSpace(rawLists) != "" {
+		for _, part := range strings.Split(rawLists, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				extraLists = append(extraLists, p)
+			}
+		}
+	}
+
+	profile, err := s.moxfield.GetUserProfile(ctx, username, extraLists)
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("Failed to fetch Moxfield user profile: %v", err)), nil
+	}
+
+	var output strings.Builder
+	_, _ = fmt.Fprintf(&output, "# Moxfield Profile: %s\n\n", profile.Username)
+	if len(profile.Lists) > 0 {
+		output.WriteString("## Bio Lists\n")
+		for _, l := range profile.Lists {
+			_, _ = fmt.Fprintf(&output, "- **%s** (`%s`, %d decks) — %s\n", l.Label, l.ListID, l.DeckCount, l.URL)
+		}
+		output.WriteString("\n")
+	}
+	_, _ = fmt.Fprintf(&output, "## Decks (%d)\n", len(profile.Decks))
+	for i, d := range profile.Decks {
+		cmd := d.Commander
+		if cmd == "" {
+			cmd = d.Format
+		}
+		bracket := ""
+		if d.Bracket != nil {
+			bracket = fmt.Sprintf(" | B%d", *d.Bracket)
+		}
+		_, _ = fmt.Fprintf(&output, "%d. **[%s]** %s (%s%s) — `%s`\n", i+1, d.Status, d.Name, cmd, bracket, d.PublicID)
+	}
+	if summaryJSON, mErr := json.Marshal(profile.RosterSummary); mErr == nil {
+		_, _ = fmt.Fprintf(&output, "\n## roster-summary\n```json\n%s\n```\n", string(summaryJSON))
+	}
 	return mcp.NewToolResultText(output.String()), nil
 }
 

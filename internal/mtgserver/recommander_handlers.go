@@ -123,3 +123,4 @@ func (s *Server) handleGetRecommanderRecommendations(
 	output := recommander.FormatRecommendations(commander, partner, len(deckCards), source, sourceParam, recs, limit)
 	return mcp.NewToolResultText(output), nil
 }
+

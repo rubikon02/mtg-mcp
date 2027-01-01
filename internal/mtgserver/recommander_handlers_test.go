@@ -88,3 +88,4 @@ func TestHandleGetRecommanderRecommendations_Success(t *testing.T) {
 		t.Fatal("expected non-empty text content")
 	}
 }
+

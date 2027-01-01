@@ -737,3 +737,43 @@ func TestNewClient(t *testing.T) {
 		t.Errorf("VerifyDelay = %v, want %v — production must space verification requests", c.VerifyDelay, VerifyDelay)
 	}
 }
+
+func TestFormatDeckAuthorTags(t *testing.T) {
+	t.Parallel()
+	deck := &Deck{
+		Name:   testDeckName,
+		Format: testFormatCommander,
+		Mainboard: map[string]CardEntry{
+			"Island":          {Quantity: 27, Card: CardInfo{Name: "Island", TypeLine: "Basic Land — Island"}},
+			"Lórien Revealed": {Quantity: 1, Card: CardInfo{Name: "Lórien Revealed", TypeLine: "Sorcery"}},
+		},
+		Maybeboard: map[string]CardEntry{
+			"Brainstorm": {Quantity: 1, Card: CardInfo{Name: "Brainstorm", TypeLine: testInstant}},
+		},
+		AuthorTags: map[string][]string{
+			"Island":          {"Lands"},
+			"Lórien Revealed": {"Card Advantage", "Lands"},
+			"Brainstorm":      {"Topdeck Manipulation", "Cantrip"},
+		},
+	}
+
+	got := FormatDeck(deck)
+
+	for _, want := range []string{
+		"## Tags",
+		"**Lands (28):**",
+		"- 27x Island",
+		"- 1x Lórien Revealed",
+		"**Card Advantage (1):**",
+		"- 1x Brainstorm [Cantrip, Topdeck Manipulation]",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("FormatDeck() missing %q in output:\n%s", want, got)
+		}
+	}
+
+	// Maybeboard tags must not inflate mainboard tag sections.
+	if strings.Contains(got, "**Cantrip (") {
+		t.Errorf("FormatDeck() must not include maybeboard-only tags in ## Tags:\n%s", got)
+	}
+}

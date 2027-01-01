@@ -1,11 +1,14 @@
 # Binaries for programs and plugins
 *.exe
 *.exe~
+*.old
+*.old.*
 *.dll
 *.so
 *.dylib
 /mtg-commander-server
 /mtg-chat
+mcp_config.json
 
 # Log files
 *.log

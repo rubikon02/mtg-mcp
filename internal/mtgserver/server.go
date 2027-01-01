@@ -45,13 +45,16 @@ const (
 	heuristicsResourceURI        = "commander://deckbuilding-heuristics"
 )
 
-// Config configures optional local paths for standalone ML artifacts and Agent Workspace.
+// Config configures optional local paths and remote sync for ML artifacts and Agent Workspace.
 type Config struct {
 	MLArtifactsDir string
 	WorkspaceDir   string
+	AppURL         string
+	SyncToken      string
+	MirrorDir      string
 }
 
-// DefaultConfig reads MTG_MCP_ML_ARTIFACTS_DIR and MTG_MCP_WORKSPACE_DIR with app defaults.
+// DefaultConfig reads MTG_MCP_* and remote sync env vars with portable relative defaults.
 func DefaultConfig() Config {
 	mlDir := os.Getenv("MTG_MCP_ML_ARTIFACTS_DIR")
 	if mlDir == "" {
@@ -61,7 +64,13 @@ func DefaultConfig() Config {
 	if wsDir == "" {
 		wsDir = workspace.DefaultWorkspaceDir
 	}
-	return Config{MLArtifactsDir: mlDir, WorkspaceDir: wsDir}
+	return Config{
+		MLArtifactsDir: mlDir,
+		WorkspaceDir:   wsDir,
+		AppURL:         os.Getenv("MTG_APP_URL"),
+		SyncToken:      os.Getenv("MTG_SYNC_TOKEN"),
+		MirrorDir:      os.Getenv("MTG_MIRROR_DIR"),
+	}
 }
 
 // Server wraps the MCP server with MTG-specific functionality.
@@ -101,7 +110,11 @@ func NewWithConfig(cfg Config) (*Server, error) {
 		recommander:    recommander.NewClient(),
 		rules:          &rules.Cache{},
 		mlModel:        mlmodel.NewStore(cfg.MLArtifactsDir),
-		workspace:      workspace.NewStore(cfg.WorkspaceDir),
+		workspace: workspace.NewRemoteStore(cfg.WorkspaceDir, workspace.RemoteConfig{
+			AppURL:    cfg.AppURL,
+			SyncToken: cfg.SyncToken,
+			MirrorDir: cfg.MirrorDir,
+		}),
 
 		fetchExchangeRate: getUSDToBRLRate,
 		fetchImage:        fetchCardImageBytes,
@@ -235,6 +248,19 @@ func (s *Server) registerTools(mcpServer *server.MCPServer) {
 		),
 	)
 	mcpServer.AddTool(moxfieldUserDecksTool, s.handleGetMoxfieldUserDecks)
+
+	// Tool 9b: Get Moxfield User Profile (Bio Lists + Roster Summary)
+	moxfieldUserProfileTool := mcp.NewTool("get_moxfield_user_profile",
+		mcp.WithDescription("[Moxfield] Fetch a user's profile bio lists (Playing/Brewing/On Hold), deduplicated public decks, and a compact roster-summary JSON for lightweight AI context."),
+		mcp.WithString("username",
+			mcp.Required(),
+			mcp.Description("Moxfield username"),
+		),
+		mcp.WithString("lists",
+			mcp.Description("Optional comma-separated extra Moxfield list URLs or IDs for users without bio lists"),
+		),
+	)
+	mcpServer.AddTool(moxfieldUserProfileTool, s.handleGetMoxfieldUserProfile)
 
 	// Tool 10: Search Moxfield Decks
 	searchMoxfieldDecksTool := mcp.NewTool(
@@ -746,15 +772,23 @@ func (s *Server) registerEvalTools(mcpServer *server.MCPServer) {
 func (s *Server) registerWorkspaceTools(mcpServer *server.MCPServer) {
 	mcpServer.AddTool(mcp.NewTool(
 		"optimizer_workspace_list",
-		mcp.WithDescription("[Optimizer / Workspace] List deck analysis directories in the local Agent Workspace (default C:\\dev\\mtg)."),
+		mcp.WithDescription("[Optimizer / Workspace] List deck analysis directories in the local Agent Workspace (default ./workspaces) or remote MTG_APP_URL when MTG_SYNC_TOKEN is set."),
 	), s.handleListWorkspaceDecks)
 
 	mcpServer.AddTool(mcp.NewTool(
 		"optimizer_workspace_get",
-		mcp.WithDescription("[Optimizer / Workspace] Read analysis.json (with schema warnings), analysis.md, user-selection.json, and available iterations for a workspace deck."),
+		mcp.WithDescription("[Optimizer / Workspace] Read analysis.json (with schema warnings), analysis.md, user-selection.json, and available iterations for a workspace deck (local or remote)."),
 		mcp.WithString("slug", mcp.Required(), mcp.Description("Deck folder slug in kebab-case")),
 		mcp.WithString("iteration", mcp.Description("Iteration id (default: 'latest')")),
 	), s.handleGetWorkspaceDeck)
+
+	mcpServer.AddTool(mcp.NewTool(
+		"optimizer_workspace_save",
+		mcp.WithDescription("[Optimizer / Workspace] Validate and save analysis.json (and optional analysis.md) to local workspace or remote MTG_APP_URL (with optional MTG_MIRROR_DIR local backup)."),
+		mcp.WithString("slug", mcp.Required(), mcp.Description("Deck folder slug in kebab-case")),
+		mcp.WithString("analysis_json", mcp.Required(), mcp.Description("Raw JSON content of analysis.json (version 1)")),
+		mcp.WithString("analysis_md", mcp.Description("Optional Markdown narrative companion (analysis.md)")),
+	), s.handleSaveWorkspaceAnalysis)
 
 	mcpServer.AddTool(mcp.NewTool(
 		"optimizer_workspace_validate",

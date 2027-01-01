@@ -107,3 +107,4 @@ func TestFormatRecommendations(t *testing.T) {
 		return
 	}
 }
+

@@ -206,3 +206,4 @@ func FormatRecommendations(commander string, partner string, deckCount int, sour
 
 	return sb.String()
 }
+

@@ -28,17 +28,27 @@ const apiSource = "moxfield API"
 // each has its own URL. The zero value has no URLs and makes no live requests; NewClient
 // returns a client for the production API.
 type Client struct {
-	// BaseURL serves deck reads and user deck lists (DefaultBaseURL in production).
+	// BaseURL serves deck reads (DefaultBaseURL in production).
 	BaseURL string
 	// SearchURL is the full deck-search endpoint (DefaultSearchURL in production).
 	SearchURL string
+	// UsersBaseURL serves public user profiles (DefaultUsersBaseURL in production).
+	UsersBaseURL string
+	// BookmarksBaseURL serves public bookmark lists (DefaultBookmarksBaseURL in production).
+	BookmarksBaseURL string
 	// VerifyDelay spaces commander-verification requests; zero means no pause.
 	VerifyDelay time.Duration
 }
 
 // NewClient returns a client for the production Moxfield API.
 func NewClient() *Client {
-	return &Client{BaseURL: DefaultBaseURL, SearchURL: DefaultSearchURL, VerifyDelay: VerifyDelay}
+	return &Client{
+		BaseURL:          DefaultBaseURL,
+		SearchURL:        DefaultSearchURL,
+		UsersBaseURL:     DefaultUsersBaseURL,
+		BookmarksBaseURL: DefaultBookmarksBaseURL,
+		VerifyDelay:      VerifyDelay,
+	}
 }
 
 // isRateLimited reports whether err is a Moxfield HTTP 429, which callers treat

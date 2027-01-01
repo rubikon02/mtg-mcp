@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "mtg-commander": {
-      "command": "C:\\dev\\mtg-mcp\\mtg-mcp.exe",
-      "args": []
-    }
-  }
-}

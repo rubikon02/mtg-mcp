@@ -9,14 +9,24 @@ import (
 	"github.com/nathanmartins/mtg-mcp/internal/workspace"
 )
 
-func (s *Server) handleListWorkspaceDecks(_ context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	decks, err := s.workspace.ListDecks()
+func (s *Server) handleListWorkspaceDecks(ctx context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	decks, err := s.workspace.ListDecksCtx(ctx)
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
+	mode := "local"
+	if s.workspace.IsRemote() {
+		mode = "remote"
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Agent Workspace Decks (%d)\n\n", len(decks))
-	fmt.Fprintf(&b, "- **Root:** `%s`\n\n", s.workspace.RootDir())
+	fmt.Fprintf(&b, "# Agent Workspace Decks (%d, mode: %s)\n\n", len(decks), mode)
+	if !s.workspace.IsRemote() {
+		fmt.Fprintf(&b, "- **Root:** `%s`\n\n", s.workspace.RootDir())
+	} else if s.workspace.MirrorDir() != "" {
+		fmt.Fprintf(&b, "- **Local mirror:** `%s`\n\n", s.workspace.MirrorDir())
+	} else {
+		b.WriteString("\n")
+	}
 	if len(decks) == 0 {
 		b.WriteString("No decks found in workspace.\n")
 		return mcp.NewToolResultText(b.String()), nil
@@ -32,14 +42,14 @@ func (s *Server) handleListWorkspaceDecks(_ context.Context, _ mcp.CallToolReque
 	return mcp.NewToolResultText(b.String()), nil
 }
 
-func (s *Server) handleGetWorkspaceDeck(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (s *Server) handleGetWorkspaceDeck(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	args := req.GetArguments()
 	slug := stringArg(args, "slug", "")
 	if slug == "" {
 		return mcp.NewToolResultError("slug is required"), nil
 	}
 	iter := stringArg(args, "iteration", "latest")
-	payload, err := s.workspace.ReadDeck(slug, iter)
+	payload, err := s.workspace.ReadDeckCtx(ctx, slug, iter)
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
@@ -59,6 +69,31 @@ func (s *Server) handleGetWorkspaceDeck(_ context.Context, req mcp.CallToolReque
 		fmt.Fprintf(&b, "\n## analysis.md\n%s\n", payload.AnalysisMD)
 	}
 	return mcp.NewToolResultText(b.String()), nil
+}
+
+func (s *Server) handleSaveWorkspaceAnalysis(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	args := req.GetArguments()
+	slug := stringArg(args, "slug", "")
+	if slug == "" {
+		return mcp.NewToolResultError("slug is required"), nil
+	}
+	analysisJSON := stringArg(args, "analysis_json", "")
+	if strings.TrimSpace(analysisJSON) == "" {
+		return mcp.NewToolResultError("analysis_json is required"), nil
+	}
+	analysisMD := stringArg(args, "analysis_md", "")
+
+	if err := s.workspace.SaveAnalysis(ctx, slug, analysisJSON, analysisMD); err != nil {
+		return mcp.NewToolResultError(err.Error()), nil
+	}
+	mode := "local"
+	if s.workspace.IsRemote() {
+		mode = "remote"
+		if s.workspace.MirrorDir() != "" {
+			mode = "remote+mirror"
+		}
+	}
+	return mcp.NewToolResultText(fmt.Sprintf("Saved analysis for `%s` (mode: %s).", slug, mode)), nil
 }
 
 func (s *Server) handleValidateWorkspaceAnalysis(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

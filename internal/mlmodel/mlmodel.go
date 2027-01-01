@@ -16,7 +16,7 @@ import (
 )
 
 // DefaultArtifactsDir points to the pre-trained 64D artifacts directory produced by ml/train.py.
-const DefaultArtifactsDir = `C:\dev\mtg-deck-optimizer\ml\artifacts`
+const DefaultArtifactsDir = `./ml/artifacts`
 
 // ErrArtifactsUnavailable is returned when the configured artifacts directory or files are missing.
 var ErrArtifactsUnavailable = errors.New("ML artifacts unavailable")
