@@ -64,7 +64,7 @@ func TestRegisterToolsAndResources(t *testing.T) {
 		"optimizer_hypergeometric", "optimizer_karsten_lands", "optimizer_mana_base",
 		"optimizer_ml_next_commanders", "optimizer_ml_recommend_cards", "optimizer_ml_similar_commanders",
 		"optimizer_opening_hands", "optimizer_strategy_dna",
-		"optimizer_workspace_get", "optimizer_workspace_list", "optimizer_workspace_save", "optimizer_workspace_validate",
+		"optimizer_workspace_get", "optimizer_workspace_guide", "optimizer_workspace_list", "optimizer_workspace_save", "optimizer_workspace_validate",
 		"search_archidekt_decks", "search_cards", "search_moxfield_decks", "search_rules", "validate_deck",
 	}
 	if got := slices.Sorted(maps.Keys(mcpServer.ListTools())); !slices.Equal(got, wantTools) {

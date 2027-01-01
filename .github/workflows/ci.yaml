@@ -4,7 +4,7 @@ on: # yamllint disable-line rule:truthy
   workflow_dispatch: # Manual trigger
   workflow_call: # Call from another workflow
   push:
-    branches: [master, main]
+    branches: [master, main, optimizer-fork]
     paths:
       - "**.go"
       - go.mod
@@ -12,7 +12,7 @@ on: # yamllint disable-line rule:truthy
       - .golangci.yml
       - .github/workflows/ci.yaml
   pull_request:
-    branches: [master, main]
+    branches: [master, main, optimizer-fork]
     paths:
       - "**.go"
       - go.mod

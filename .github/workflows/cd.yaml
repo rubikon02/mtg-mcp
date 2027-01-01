@@ -4,7 +4,7 @@ on: # yamllint disable-line rule:truthy
   workflow_dispatch:
   push:
     tags:
-      - '**'
+      - 'v*'
 
 permissions:
   contents: write # goreleaser needs to create releases and upload assets
@@ -19,11 +19,27 @@ defaults:
 
 jobs:
 
-  run-ci:
-    uses: ./.github/workflows/ci.yaml
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Go vet & unit tests
+        run: |
+          go vet ./...
+          go test ./cmd/... ./internal/mtgserver ./internal/workspace ./internal/moxfield ./internal/deckmath ./internal/mlmodel
 
   goreleaser:
-    needs: run-ci
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

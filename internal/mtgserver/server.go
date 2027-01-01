@@ -771,6 +771,11 @@ func (s *Server) registerEvalTools(mcpServer *server.MCPServer) {
 
 func (s *Server) registerWorkspaceTools(mcpServer *server.MCPServer) {
 	mcpServer.AddTool(mcp.NewTool(
+		"optimizer_workspace_guide",
+		mcp.WithDescription("[Optimizer / Workspace] Return the canonical MTG Deck Optimizer analysis.json authoring guide (mandatory [[Card Name]] hover links, interactive card_group blocks, metrics/qa/callout blocks, schema skeleton, and verification workflow). Call this BEFORE writing your first analysis."),
+	), s.handleWorkspaceGuide)
+
+	mcpServer.AddTool(mcp.NewTool(
 		"optimizer_workspace_list",
 		mcp.WithDescription("[Optimizer / Workspace] List deck analysis directories in the local Agent Workspace (default ./workspaces) or remote MTG_APP_URL when MTG_SYNC_TOKEN is set."),
 	), s.handleListWorkspaceDecks)
@@ -784,7 +789,7 @@ func (s *Server) registerWorkspaceTools(mcpServer *server.MCPServer) {
 
 	mcpServer.AddTool(mcp.NewTool(
 		"optimizer_workspace_save",
-		mcp.WithDescription("[Optimizer / Workspace] Validate and save analysis.json (and optional analysis.md) to local workspace or remote MTG_APP_URL (with optional MTG_MIRROR_DIR local backup)."),
+		mcp.WithDescription("[Optimizer / Workspace] Validate and save analysis.json (and optional analysis.md) to local workspace or remote MTG_APP_URL (with optional MTG_MIRROR_DIR local backup). Call optimizer_workspace_guide first; ALWAYS wrap card mentions (especially non-deck cards) in [[Card Name]] and put recommended adds/cuts/swaps into interactive card_group blocks (never plain markdown bullets)."),
 		mcp.WithString("slug", mcp.Required(), mcp.Description("Deck folder slug in kebab-case")),
 		mcp.WithString("analysis_json", mcp.Required(), mcp.Description("Raw JSON content of analysis.json (version 1)")),
 		mcp.WithString("analysis_md", mcp.Description("Optional Markdown narrative companion (analysis.md)")),
@@ -792,7 +797,7 @@ func (s *Server) registerWorkspaceTools(mcpServer *server.MCPServer) {
 
 	mcpServer.AddTool(mcp.NewTool(
 		"optimizer_workspace_validate",
-		mcp.WithDescription("[Optimizer / Workspace] Validate an analysis.json payload against the mtg-deck-optimizer Agent Workspace schema."),
+		mcp.WithDescription("[Optimizer / Workspace] Validate an analysis.json payload against the mtg-deck-optimizer Agent Workspace schema and check formatting quality ([[Card Name]] links, card_group and metrics blocks). Call optimizer_workspace_guide for the canonical spec."),
 		mcp.WithString("json", mcp.Required(), mcp.Description("Raw JSON content of analysis.json")),
 	), s.handleValidateWorkspaceAnalysis)
 }

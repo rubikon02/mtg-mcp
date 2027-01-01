@@ -9,6 +9,10 @@ import (
 	"github.com/nathanmartins/mtg-mcp/internal/workspace"
 )
 
+func (s *Server) handleWorkspaceGuide(_ context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return mcp.NewToolResultText(workspace.AnalysisAuthoringGuide), nil
+}
+
 func (s *Server) handleListWorkspaceDecks(ctx context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	decks, err := s.workspace.ListDecksCtx(ctx)
 	if err != nil {
@@ -93,7 +97,16 @@ func (s *Server) handleSaveWorkspaceAnalysis(ctx context.Context, req mcp.CallTo
 			mode = "remote+mirror"
 		}
 	}
-	return mcp.NewToolResultText(fmt.Sprintf("Saved analysis for `%s` (mode: %s).", slug, mode)), nil
+	var b strings.Builder
+	fmt.Fprintf(&b, "Saved analysis for `%s` (mode: %s).", slug, mode)
+	if qWarnings := workspace.InspectAnalysisQuality([]byte(analysisJSON)); len(qWarnings) > 0 {
+		b.WriteString("\n\n## Quality Warnings (Recommended Fixes)\n")
+		b.WriteString("Call `optimizer_workspace_guide` and upgrade this analysis to address:\n")
+		for _, w := range qWarnings {
+			fmt.Fprintf(&b, "- %s\n", w)
+		}
+	}
+	return mcp.NewToolResultText(b.String()), nil
 }
 
 func (s *Server) handleValidateWorkspaceAnalysis(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -103,7 +116,16 @@ func (s *Server) handleValidateWorkspaceAnalysis(_ context.Context, req mcp.Call
 	}
 	errs := workspace.ValidateAnalysis([]byte(raw))
 	if len(errs) == 0 {
-		return mcp.NewToolResultText("VALID: analysis.json passed all schema checks."), nil
+		var b strings.Builder
+		b.WriteString("VALID: analysis.json passed all schema checks.")
+		if qWarnings := workspace.InspectAnalysisQuality([]byte(raw)); len(qWarnings) > 0 {
+			b.WriteString("\n\n## Quality Warnings (Recommended Fixes)\n")
+			b.WriteString("Call `optimizer_workspace_guide` and upgrade this analysis to address:\n")
+			for _, w := range qWarnings {
+				fmt.Fprintf(&b, "- %s\n", w)
+			}
+		}
+		return mcp.NewToolResultText(b.String()), nil
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "INVALID: %d schema error(s) found:\n", len(errs))

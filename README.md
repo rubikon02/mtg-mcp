@@ -8,13 +8,40 @@
 > - Pure-Go deck math (`optimizer_karsten_lands`, `optimizer_mana_base`, `optimizer_hypergeometric`, `optimizer_opening_hands`)
 > - Dec 14, 2026 Commander Bracket evaluator (`optimizer_evaluate_bracket`), Salt Score (`optimizer_deck_salt`), and deck compare (`optimizer_compare_decks`)
 > - Lazy-loaded 64D embedding inference (`optimizer_ml_next_commanders`, `optimizer_ml_similar_commanders`, `optimizer_ml_recommend_cards`, `optimizer_strategy_dna`)
-> - Agent Workspace tools (`optimizer_workspace_list`, `optimizer_workspace_get`, `optimizer_workspace_save`, `optimizer_workspace_validate`) with both local filesystem and **remote HTTPS Sync Token mode** (+ optional local `MTG_MIRROR_DIR` backup)
+> - Agent Workspace tools (`optimizer_workspace_guide`, `optimizer_workspace_list`, `optimizer_workspace_get`, `optimizer_workspace_save`, `optimizer_workspace_validate`) with both local filesystem and **remote HTTPS Sync Token mode** (+ optional local `MTG_MIRROR_DIR` backup)
 
-## 5-Minute Setup Guide (Windows / Linux / macOS)
+## 1-Minute Setup Guide (Prebuilt Binaries — No Go or Git Clone Required)
 
-1. Download the binary archive for your OS from **GitHub Releases** and extract `mtg-mcp` (or `mtg-mcp.exe` on Windows).
-2. Add it to your MCP client config (OpenCode, Antigravity, or Claude Desktop):
+Download the prebuilt archive directly from **[`rubikon02/mtg-mcp` Releases (latest)](https://github.com/rubikon02/mtg-mcp/releases/latest)** — no `git clone`, no Go toolchain needed.
 
+### Windows (PowerShell)
+```powershell
+$dir = "$env:LOCALAPPDATA\mtg-mcp"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$rel = Invoke-RestMethod "https://api.github.com/repos/rubikon02/mtg-mcp/releases/latest"
+$asset = $rel.assets | Where-Object { $_.name -match "Windows_x86_64\.zip$" } | Select-Object -First 1
+Invoke-WebRequest $asset.browser_download_url -OutFile "$dir\mtg-mcp.zip"
+Expand-Archive "$dir\mtg-mcp.zip" -DestinationPath $dir -Force
+Remove-Item "$dir\mtg-mcp.zip"
+Write-Host "Installed: $dir\mtg-mcp.exe"
+```
+
+### macOS / Linux (Bash)
+```bash
+DEST="$HOME/.local/bin"
+mkdir -p "$DEST"
+OS=$(uname -s)
+ARCH=$(uname -m)
+ASSET_URL=$(curl -fsSL https://api.github.com/repos/rubikon02/mtg-mcp/releases/latest \
+  | grep browser_download_url \
+  | grep "${OS}_${ARCH}.tar.gz" \
+  | head -n1 | cut -d '"' -f 4)
+curl -fsSL "$ASSET_URL" | tar -xz -C "$DEST" mtg-mcp
+chmod +x "$DEST/mtg-mcp"
+echo "Installed: $DEST/mtg-mcp"
+```
+
+### MCP Client Config (Antigravity / OpenCode / Cursor / Claude Desktop)
 ```json
 {
   "mcpServers": {
@@ -22,15 +49,17 @@
       "command": "/path/to/mtg-mcp",
       "args": [],
       "env": {
-        "MTG_APP_URL": "https://your-app.vercel.app",
-        "MTG_SYNC_TOKEN": "mtg-xxxxx-xxxxx-xxxxx-xxxxx-xxxxxx",
-        "MTG_MIRROR_DIR": "/path/to/local-backup"
+        "MTG_APP_URL": "https://mtg-deck-optimizer-alpha.vercel.app",
+        "MTG_SYNC_TOKEN": "mtg-xxxxx-xxxxx-xxxxx-xxxxx-xxxxxx"
       }
     }
   }
 }
 ```
+*(On Windows, use `"command": "C:\\Users\\<USER>\\AppData\\Local\\mtg-mcp\\mtg-mcp.exe"`.)*
 
+- **Authoring guide built right in:** before writing a deck analysis, call **`optimizer_workspace_guide`** — it returns the canonical `analysis.json` v1 rules (`[[Card Name]]` hover links, interactive `card_group` blocks, `metrics`/`qa`/`callout` blocks, bare `{2}{W}` mana symbols, and Cardmarket EUR pricing links).
+- **Quality checks:** `optimizer_workspace_save` and `optimizer_workspace_validate` automatically warn if `card_group`, `metrics`, or `[[Card Name]]` links are missing.
 - **Local-only mode:** omit `MTG_APP_URL` and `MTG_SYNC_TOKEN` (defaults to `./workspaces`, override with `MTG_MCP_WORKSPACE_DIR`).
 - **Cloud Sync mode:** set `MTG_APP_URL` + `MTG_SYNC_TOKEN` (generated in the web app's *Sync / Backup* modal). Optionally set `MTG_MIRROR_DIR` to keep local backup copies of every saved `analysis.json` / `analysis.md`.
 - **Standalone ML tools:** optionally set `MTG_MCP_ML_ARTIFACTS_DIR` pointing to pre-trained 64D embedding artifacts.
@@ -38,13 +67,13 @@
 ---
 
 <!-- markdownlint-disable-next-line MD013 -->
-[![CI](https://github.com/nathanmartins/mtg-mcp/actions/workflows/ci.yaml/badge.svg)](https://github.com/nathanmartins/mtg-mcp/actions/workflows/ci.yaml) [![CD](https://github.com/nathanmartins/mtg-mcp/actions/workflows/cd.yaml/badge.svg?event=push)](https://github.com/nathanmartins/mtg-mcp/actions/workflows/cd.yaml) [![Lint](https://github.com/nathanmartins/mtg-mcp/actions/workflows/lint.yaml/badge.svg)](https://github.com/nathanmartins/mtg-mcp/actions/workflows/lint.yaml) ![Coverage](https://img.shields.io/badge/Coverage-92.8%25-green)
+[![CI](https://github.com/rubikon02/mtg-mcp/actions/workflows/ci.yaml/badge.svg)](https://github.com/rubikon02/mtg-mcp/actions/workflows/ci.yaml) [![CD](https://github.com/rubikon02/mtg-mcp/actions/workflows/cd.yaml/badge.svg?event=push)](https://github.com/rubikon02/mtg-mcp/actions/workflows/cd.yaml) [![Release](https://img.shields.io/github/v/release/rubikon02/mtg-mcp)](https://github.com/rubikon02/mtg-mcp/releases/latest) [![License](https://img.shields.io/github/license/rubikon02/mtg-mcp)](https://github.com/rubikon02/mtg-mcp/blob/optimizer-fork/LICENSE)
 
 A Model Context Protocol (MCP) server for Magic: The Gathering Commander format, providing comprehensive card
 information, rulings, pricing, deck validation tools, and multi-platform deck importing.
 
 <!-- markdownlint-disable-next-line MD013 -->
-[![Go Reference](https://pkg.go.dev/badge/github.com/nathanmartins/mtg-mcp.svg)](https://pkg.go.dev/github.com/nathanmartins/mtg-mcp) [![License](https://img.shields.io/github/license/nathanmartins/mtg-mcp)](https://github.com/nathanmartins/mtg-mcp/blob/main/LICENSE) [![Release](https://img.shields.io/github/v/release/nathanmartins/mtg-mcp)](https://github.com/nathanmartins/mtg-mcp/releases/latest) [![Go Version](https://img.shields.io/github/go-mod/go-version/nathanmartins/mtg-mcp)](https://github.com/nathanmartins/mtg-mcp/blob/main/go.mod)
+[![Go Reference](https://pkg.go.dev/badge/github.com/nathanmartins/mtg-mcp.svg)](https://pkg.go.dev/github.com/nathanmartins/mtg-mcp) [![Go Version](https://img.shields.io/github/go-mod/go-version/rubikon02/mtg-mcp/optimizer-fork)](https://github.com/rubikon02/mtg-mcp/blob/optimizer-fork/go.mod)
 
 ## Features
 
