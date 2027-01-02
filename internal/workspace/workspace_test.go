@@ -71,4 +71,29 @@ func TestWorkspaceListReadAndValidate(t *testing.T) {
 	if errs := ValidateAnalysis([]byte(invalid)); len(errs) == 0 {
 		t.Error("expected validation errors for invalid doc")
 	}
+
+	withSnapshot := `{
+		"version": 1,
+		"moxfieldPublicId": "abc123",
+		"deckName": "Snap Deck",
+		"commander": "Octavia",
+		"updatedAt": "2027-01-02T00:00:00Z",
+		"metricsSnapshot": { "cardCount": 100, "lands": 36, "effectiveLands": 35.4, "avgMv": 2.4, "effectiveAvgMv": 2.1, "bracket": 3 },
+		"goal": { "archetype": "Control", "summary": "Cast [[Opt|draw]]" },
+		"sections": [{
+			"id": "s1",
+			"title": "Overview",
+			"blocks": [
+				{ "type": "markdown", "content": "Try [[Brainstorm]] and [[Ponder|cantrip]]." },
+				{ "type": "card_group", "id": "cg", "items": [{ "id": "i1", "action": "swap", "priority": "must", "card": "Sol Ring", "cutCard": "Temple of Deceit", "reason": "Upgrade" }] }
+			]
+		}]
+	}`
+	if errs := ValidateAnalysis([]byte(withSnapshot)); len(errs) != 0 {
+		t.Errorf("expected valid metricsSnapshot doc, got %v", errs)
+	}
+	names := ExtractReferencedCardNames([]byte(withSnapshot))
+	if len(names) != 4 {
+		t.Errorf("expected 4 extracted card names (Brainstorm, Ponder, Sol Ring, Temple of Deceit), got %v", names)
+	}
 }

@@ -21,6 +21,9 @@ Before writing ` + "`analysis.json`" + `:
 3. Pull card suggestions: ` + "`optimizer_ml_recommend_cards`" + `, ` + "`get_edhrec_recommendations`" + `, and targeted ` + "`search_cards`" + `.
 4. Verify Oracle text, mana costs, legality, and live EUR prices with ` + "`get_card_details`" + `, ` + "`get_card_rulings`" + `, and ` + "`get_card_price`" + `. Never guess mana costs or prices from memory.
 5. Check ` + "`optimizer_workspace_get`" + ` for any existing ` + "`user-selection.json`" + ` before starting V2+.
+   - **Negative memory (` + "`dismissed`" + ` + ` + "`dismissedReasons`" + `):** Never re-suggest a card that appears in ` + "`dismissed`" + ` / ` + "`dismissedReasons`" + ` in subsequent iterations unless the user explicitly asks to reconsider it.
+   - **Playtest feedback (` + "`playtestLogs`" + `):** Account for real table results (` + "`win|loss|draw|goldfish`" + `, ` + "`turnEnded`" + `, ` + "`mvpCards`" + `, ` + "`deadCards`" + `, ` + "`notes`" + `) before building V(N+1).
+   - **Iteration metrics snapshot (` + "`metricsSnapshot`" + `):** Include ` + "`metricsSnapshot`" + ` (` + "`cardCount`" + `, ` + "`lands`" + `, ` + "`effectiveLands`" + `, ` + "`avgMv`" + `, ` + "`effectiveAvgMv`" + `, optional ` + "`priceEur`" + `, ` + "`saltScore`" + `, ` + "`bracket`" + `, ` + "`deckCards`" + `) so the UI renders the V1 -> V2 -> V3 timeline and exact iteration diffs.
 
 ## 2. Non-Negotiable Formatting Rules
 - **Interactive card hover links (` + "`[[Card Name]]`" + `):** Wrap **EVERY** card mention in ` + "`markdown`" + `, ` + "`callout`" + `, ` + "`qa.answer`" + `, ` + "`table`" + `, and ` + "`card_group.items[].reason`" + ` using ` + "`[[Card Name]]`" + ` (or ` + "`[[Card Name|Label]]`" + `). This is **mandatory for cards outside the deck** so Scryfall hover previews work in the UI.

@@ -2,12 +2,100 @@ package mtgserver
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/BlueMonday/go-scryfall"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/nathanmartins/mtg-mcp/internal/workspace"
 )
+
+func (s *Server) checkReferencedCardTypos(ctx context.Context, rawJSON []byte) []string {
+	if s.scryfallClient == nil {
+		return nil
+	}
+	names := workspace.ExtractReferencedCardNames(rawJSON)
+	if len(names) == 0 {
+		return nil
+	}
+	if len(names) > 150 {
+		names = names[:150]
+	}
+
+	checkCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+
+	var missing []string
+	const chunkSize = 75
+	for i := 0; i < len(names); i += chunkSize {
+		end := min(i+chunkSize, len(names))
+		chunk := names[i:end]
+		idents := make([]scryfall.CardIdentifier, 0, len(chunk))
+		for _, n := range chunk {
+			front := strings.TrimSpace(strings.Split(n, " // ")[0])
+			idents = append(idents, scryfall.CardIdentifier{Name: front})
+		}
+		res, err := s.scryfallClient.GetCardsByIdentifiers(checkCtx, idents)
+		if err != nil {
+			// Non-blocking warning check: skip silently when offline/rate-limited
+			return nil
+		}
+		for _, nf := range res.NotFound {
+			if nf.Name != "" {
+				missing = append(missing, nf.Name)
+			}
+		}
+	}
+	return missing
+}
+
+func formatSelectionFeedbackSummary(selectionJSON string) string {
+	var sel struct {
+		Dismissed        []string          `json:"dismissed"`
+		DismissedReasons map[string]string `json:"dismissedReasons"`
+		PlaytestLogs     []struct {
+			Date      string   `json:"date"`
+			Result    string   `json:"result"`
+			TurnEnded *int     `json:"turnEnded"`
+			MvpCards  []string `json:"mvpCards"`
+			DeadCards []string `json:"deadCards"`
+			Notes     string   `json:"notes"`
+		} `json:"playtestLogs"`
+	}
+	if err := json.Unmarshal([]byte(selectionJSON), &sel); err != nil {
+		return ""
+	}
+	var b strings.Builder
+	if len(sel.DismissedReasons) > 0 {
+		b.WriteString("\n### Negative Memory (`dismissedReasons` — DO NOT re-suggest)\n")
+		for card, reason := range sel.DismissedReasons {
+			fmt.Fprintf(&b, "- **%s**: %s\n", card, reason)
+		}
+	}
+	if len(sel.PlaytestLogs) > 0 {
+		fmt.Fprintf(&b, "\n### Playtest Logs (%d game(s))\n", len(sel.PlaytestLogs))
+		for _, l := range sel.PlaytestLogs {
+			turn := ""
+			if l.TurnEnded != nil {
+				turn = fmt.Sprintf(" T%d", *l.TurnEnded)
+			}
+			fmt.Fprintf(&b, "- **%s** (%s%s)", l.Date, l.Result, turn)
+			if len(l.MvpCards) > 0 {
+				fmt.Fprintf(&b, " | MVP: %s", strings.Join(l.MvpCards, ", "))
+			}
+			if len(l.DeadCards) > 0 {
+				fmt.Fprintf(&b, " | Dead: %s", strings.Join(l.DeadCards, ", "))
+			}
+			if strings.TrimSpace(l.Notes) != "" {
+				fmt.Fprintf(&b, " — %s", strings.TrimSpace(l.Notes))
+			}
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
+}
 
 func (s *Server) handleWorkspaceGuide(_ context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return mcp.NewToolResultText(workspace.AnalysisAuthoringGuide), nil
@@ -65,6 +153,9 @@ func (s *Server) handleGetWorkspaceDeck(ctx context.Context, req mcp.CallToolReq
 		fmt.Fprintf(&b, "- **Schema warnings (%d):** %s\n", len(payload.ValidationErrors), strings.Join(payload.ValidationErrors, "; "))
 	}
 	if payload.SelectionJSON != "" {
+		if summary := formatSelectionFeedbackSummary(payload.SelectionJSON); summary != "" {
+			b.WriteString(summary)
+		}
 		fmt.Fprintf(&b, "\n## user-selection.json\n```json\n%s\n```\n", payload.SelectionJSON)
 	}
 	if payload.AnalysisJSON != "" {
@@ -99,7 +190,13 @@ func (s *Server) handleSaveWorkspaceAnalysis(ctx context.Context, req mcp.CallTo
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Saved analysis for `%s` (mode: %s).", slug, mode)
-	if qWarnings := workspace.InspectAnalysisQuality([]byte(analysisJSON)); len(qWarnings) > 0 {
+	var qWarnings []string
+	qWarnings = append(qWarnings, workspace.InspectAnalysisQuality([]byte(analysisJSON))...)
+	if unknownCards := s.checkReferencedCardTypos(ctx, []byte(analysisJSON)); len(unknownCards) > 0 {
+		qWarnings = append(qWarnings,
+			fmt.Sprintf("Unrecognized card name(s) on Scryfall (check for typos; safe to ignore for brand-new spoilers): %s", strings.Join(unknownCards, ", ")))
+	}
+	if len(qWarnings) > 0 {
 		b.WriteString("\n\n## Quality Warnings (Recommended Fixes)\n")
 		b.WriteString("Call `optimizer_workspace_guide` and upgrade this analysis to address:\n")
 		for _, w := range qWarnings {
@@ -109,7 +206,7 @@ func (s *Server) handleSaveWorkspaceAnalysis(ctx context.Context, req mcp.CallTo
 	return mcp.NewToolResultText(b.String()), nil
 }
 
-func (s *Server) handleValidateWorkspaceAnalysis(_ context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (s *Server) handleValidateWorkspaceAnalysis(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	raw := stringArg(req.GetArguments(), "json", "")
 	if strings.TrimSpace(raw) == "" {
 		return mcp.NewToolResultError("json is required"), nil
@@ -118,7 +215,13 @@ func (s *Server) handleValidateWorkspaceAnalysis(_ context.Context, req mcp.Call
 	if len(errs) == 0 {
 		var b strings.Builder
 		b.WriteString("VALID: analysis.json passed all schema checks.")
-		if qWarnings := workspace.InspectAnalysisQuality([]byte(raw)); len(qWarnings) > 0 {
+		var qWarnings []string
+		qWarnings = append(qWarnings, workspace.InspectAnalysisQuality([]byte(raw))...)
+		if unknownCards := s.checkReferencedCardTypos(ctx, []byte(raw)); len(unknownCards) > 0 {
+			qWarnings = append(qWarnings,
+				fmt.Sprintf("Unrecognized card name(s) on Scryfall (check for typos; safe to ignore for brand-new spoilers): %s", strings.Join(unknownCards, ", ")))
+		}
+		if len(qWarnings) > 0 {
 			b.WriteString("\n\n## Quality Warnings (Recommended Fixes)\n")
 			b.WriteString("Call `optimizer_workspace_guide` and upgrade this analysis to address:\n")
 			for _, w := range qWarnings {

@@ -303,6 +303,24 @@ func ValidateAnalysis(raw []byte) []string {
 		}
 	}
 
+	if tb, exists := root["metricsSnapshot"]; exists && tb != nil {
+		ms, ok := tb.(map[string]any)
+		if !ok {
+			errs = append(errs, "metricsSnapshot: expected object")
+		} else {
+			for _, nf := range []string{"cardCount", "lands", "effectiveLands", "avgMv", "effectiveAvgMv"} {
+				if v, isNum := ms[nf].(float64); !isNum || v < 0 {
+					errs = append(errs, "metricsSnapshot."+nf+": expected non-negative number")
+				}
+			}
+			if b, hasB := ms["bracket"]; hasB && b != nil {
+				if n, isNum := b.(float64); !isNum || n < 1 || n > 5 || n != float64(int(n)) {
+					errs = append(errs, fmt.Sprintf("metricsSnapshot.bracket: expected integer 1-5, got %v", b))
+				}
+			}
+		}
+	}
+
 	sections, ok := root["sections"].([]any)
 	if !ok || len(sections) == 0 {
 		errs = append(errs, "sections: expected non-empty array")
@@ -451,4 +469,75 @@ func ValidateAnalysis(raw []byte) []string {
 func isNonEmptyStr(v any) bool {
 	s, ok := v.(string)
 	return ok && strings.TrimSpace(s) != ""
+}
+
+var cardMentionRx = regexp.MustCompile(`\[\[([^\]|]+)(?:\|[^\]]+)?\]\]`)
+
+// ExtractReferencedCardNames collects unique card names from card_group items
+// (card, cutCard, alternativeCard) and [[Card Name]] prose mentions.
+func ExtractReferencedCardNames(rawJSON []byte) []string {
+	var doc struct {
+		Sections []struct {
+			Blocks []struct {
+				Type    string `json:"type"`
+				Content string `json:"content"`
+				Body    string `json:"body"`
+				Items   []struct {
+					Card            string `json:"card"`
+					CutCard         string `json:"cutCard"`
+					AlternativeCard string `json:"alternativeCard"`
+					Answer          string `json:"answer"`
+					Reason          string `json:"reason"`
+				} `json:"items"`
+			} `json:"blocks"`
+		} `json:"sections"`
+	}
+	if err := json.Unmarshal(rawJSON, &doc); err != nil {
+		return nil
+	}
+
+	seen := make(map[string]bool)
+	var out []string
+	add := func(name string) {
+		n := strings.TrimSpace(name)
+		if n == "" || strings.Contains(n, "<") || strings.Contains(n, ">") {
+			return
+		}
+		key := strings.ToLower(n)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, n)
+	}
+	scanText := func(text string) {
+		for _, m := range cardMentionRx.FindAllStringSubmatch(text, -1) {
+			if len(m) > 1 {
+				add(m[1])
+			}
+		}
+	}
+
+	for _, sec := range doc.Sections {
+		for _, blk := range sec.Blocks {
+			switch blk.Type {
+			case "card_group":
+				for _, it := range blk.Items {
+					add(it.Card)
+					add(it.CutCard)
+					add(it.AlternativeCard)
+					scanText(it.Reason)
+				}
+			case "markdown":
+				scanText(blk.Content)
+			case "callout":
+				scanText(blk.Body)
+			case "qa":
+				for _, qa := range blk.Items {
+					scanText(qa.Answer)
+				}
+			}
+		}
+	}
+	return out
 }
